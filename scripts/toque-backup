@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Backup of Toque's database (App Kit DATA rule 4): `toque backup` writes a consistent copy of
+# browser.sqlite (bookmarks, notes, history, site settings) with VACUUM INTO into backups/ beside it
+# and thins older scheduled copies (14 daily, 8 weekly, 6 monthly); copies made before a migration
+# are never thinned. For a backup tool to run before it copies backups/ away (the app also
+# makes one a day while it runs).
+#   toque-backup         take one now
+# Lives in the Toque repo (scripts/); copy it to ~/.local/bin, since launchd jobs may not read
+# ~/Documents.
+set -euo pipefail
+echo "$(date '+%F %T') $($HOME/.local/bin/toque backup | tr '\n' ' ')"

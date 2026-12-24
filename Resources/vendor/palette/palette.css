@@ -1,0 +1,207 @@
+/* App Kit palette (⌘K). Colours come only from the Themes tokens (--theme-*), set by Themes'
+   apply(); type, radii, hairlines and row height from the style's --style-* tokens. Each has a
+   fallback (system colours, and the old sizes) so the palette is readable before a theme is
+   applied or in an app without Themes. Sizes may be overridden by an app with
+   --kit-palette-width, --kit-palette-top and --kit-palette-font. */
+
+.kit-palette-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: var(--kit-palette-top, 12vh);
+  background: color-mix(in srgb, var(--theme-shadow, color-mix(in srgb, CanvasText 20%, transparent)) 60%, transparent);
+}
+
+.kit-palette {
+  box-sizing: border-box;
+  width: min(var(--kit-palette-width, 38rem), calc(100vw - 2rem));
+  max-height: min(32rem, calc(100vh - var(--kit-palette-top, 12vh) - 2rem));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--theme-raised, Canvas);
+  color: var(--theme-text, CanvasText);
+  border: var(--style-hairline, 1px) solid var(--theme-border, color-mix(in srgb, CanvasText 18%, Canvas));
+  border-radius: var(--style-radius-l, 10px);
+  box-shadow: 0 12px 40px var(--theme-shadow, color-mix(in srgb, CanvasText 20%, transparent));
+  font: var(--kit-palette-font, var(--style-text, 14px)/1.4 var(--style-font-ui, system-ui, sans-serif));
+  /* No entrance animation: it is on screen, whole, in the first frame after ⌘K (as Spotlight). */
+}
+
+.kit-palette-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-bottom: var(--style-hairline, 1px) solid var(--theme-border, color-mix(in srgb, CanvasText 18%, Canvas));
+}
+
+.kit-palette-prompt {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--style-radius-m, 6px);
+  background: var(--theme-accent, AccentColor);
+  color: var(--theme-accent-text, AccentColorText);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.kit-palette-prompt[hidden] { display: none; }
+
+.kit-palette-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1em;
+  /* Large enough that iOS does not zoom on focus. */
+  min-height: 1.6rem;
+}
+
+.kit-palette-input::placeholder { color: var(--theme-muted, GrayText); }
+
+.kit-palette-icon { flex: none; display: flex; color: var(--theme-muted, GrayText); }
+.kit-palette-icon svg { width: 16px; height: 16px; stroke-width: var(--style-icon-stroke, 1.6); }
+
+/* A small spinner where the results will appear while a source searches (INTERFACE M4); its
+   name for screen readers is visually hidden. It shows only once a search has taken 150 ms: most
+   answer within a frame or two, and a spinner for each keystroke would flicker. */
+.kit-palette-status {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+.kit-palette.is-searching .kit-palette-status {
+  border-color: color-mix(in srgb, var(--theme-muted, GrayText) 35%, transparent);
+  border-top-color: var(--theme-muted, GrayText);
+  animation: kit-palette-after 0s 150ms both, kit-palette-spin 0.8s linear 150ms infinite;
+}
+.kit-palette-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes kit-palette-spin { to { transform: rotate(360deg); } }
+/* Hidden, then shown once the delay is over (the spinner, the dimming of stale rows). */
+@keyframes kit-palette-after { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kit-palette-dim { from { opacity: 1; } to { opacity: 0.6; } }
+
+.kit-palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kit-palette-list[hidden] { display: none; }
+
+.kit-palette-section {
+  padding: 0.5rem 0.6rem 0.2rem;
+  color: var(--theme-muted, GrayText);
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.kit-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  /* A comfortable target: the style's row height, never under 28 px (INTERFACE A3). */
+  min-height: max(28px, var(--style-row-h, 2.2rem));
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--style-radius-m, 6px);
+  cursor: default;
+  touch-action: manipulation;
+}
+
+.kit-palette-row[aria-selected='true'] { background: var(--theme-selection, color-mix(in srgb, AccentColor 20%, transparent)); }
+/* The previous query's rows, until this one's arrive: dimmed only if that takes over 150 ms. */
+.kit-palette-row.is-stale { animation: kit-palette-dim 0s 150ms both; }
+
+.kit-palette-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kit-palette-label,
+.kit-palette-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-palette-hit {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--theme-accent, AccentColor);
+  text-underline-offset: 2px;
+}
+
+.kit-palette-detail {
+  color: var(--theme-muted, GrayText);
+  font-size: 0.85em;
+}
+
+.kit-palette-hint,
+.kit-palette-badge {
+  flex: none;
+  color: var(--theme-muted, GrayText);
+  font: inherit;
+  font-size: 0.8em;
+}
+
+.kit-palette-badge {
+  padding: 0 0.4rem;
+  border: var(--style-hairline, 1px) solid var(--theme-border, color-mix(in srgb, CanvasText 18%, Canvas));
+  border-radius: var(--style-radius-s, 4px);
+}
+
+.kit-palette-empty {
+  padding: 0.8rem 0.6rem;
+  color: var(--theme-muted, GrayText);
+}
+
+.kit-palette-foot {
+  padding: 0.4rem 0.8rem;
+  border-top: var(--style-hairline, 1px) solid var(--theme-faint, color-mix(in srgb, CanvasText 8%, Canvas));
+  color: var(--theme-muted, GrayText);
+  font-size: 0.85em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-palette-foot[hidden] { display: none; }
+
+.kit-palette.is-waiting .kit-palette-list { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-palette.is-searching .kit-palette-status { animation-duration: 0s, 2.4s; }
+}
+
+@media (pointer: coarse) {
+  .kit-palette-row { min-height: 2.75rem; }
+}
+
+/* The prefixes that narrow the list (`>` Commands, `#` Tabs), in the foot while nothing is typed. */
+.kit-palette-foot.kit-palette-prefixes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.kit-palette-prefixes .kit-palette-prefix-name { margin-right: 10px; }

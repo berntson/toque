@@ -1,0 +1,1212 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		582681C2EAE02B3F3D399C0C = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+		E9C668597D36DC11B118AB24 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker0.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		1E9F58986FCE63AE199657B2 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6066E542E40ED9E0C62217FB = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		451432D63C2394F6A73F45D8 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		160BA267582CB7AF2D647C58 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 1";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker0";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		E9DC185FA9C7225F520BAC45 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 1";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker0";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		E85C39EFEFC62619457BFCDC = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (160BA267582CB7AF2D647C58, E9DC185FA9C7225F520BAC45, );
+		};
+		BEB4D6B95D29647625D09CB3 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Blocker;
+			sourceTree = "<group>";
+		};
+		74C539A479D9A44C183DE63B = {
+			isa = PBXNativeTarget;
+			name = Blocker0;
+			productName = Blocker0;
+			productReference = E9C668597D36DC11B118AB24;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = E85C39EFEFC62619457BFCDC;
+			buildPhases = (1E9F58986FCE63AE199657B2, 6066E542E40ED9E0C62217FB, 451432D63C2394F6A73F45D8, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		BBF9866C8B693F1E372E644E = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker1.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		9AC982A59EEB44B21E862C40 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1941AA0A1740C70A3BAEC369 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8DF9586742558DB72CBE4CC2 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3B781D4315A4F918314C6D93 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 2";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker1";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		8EA6935FA9FE96A626AB50E3 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 2";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker1";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		352D72E53924F6FFD79C36AE = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (3B781D4315A4F918314C6D93, 8EA6935FA9FE96A626AB50E3, );
+		};
+		7779440244E863A77DC9D88B = {
+			isa = PBXNativeTarget;
+			name = Blocker1;
+			productName = Blocker1;
+			productReference = BBF9866C8B693F1E372E644E;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 352D72E53924F6FFD79C36AE;
+			buildPhases = (9AC982A59EEB44B21E862C40, 1941AA0A1740C70A3BAEC369, 8DF9586742558DB72CBE4CC2, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		A95ED16D60605BA2940B1BC2 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker2.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B09065857A55DFDABCD451E6 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		52B703575F00F8C0325F4500 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3C6DC353C96D60F09354E5C2 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4703D302638358D414B7FF3F = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 3";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker2";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		DE7915F5A6B52E19F7826041 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 3";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker2";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		BD2FABF4D24D5A447E30E28E = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (4703D302638358D414B7FF3F, DE7915F5A6B52E19F7826041, );
+		};
+		A162BFB7E49397F0D4A8B759 = {
+			isa = PBXNativeTarget;
+			name = Blocker2;
+			productName = Blocker2;
+			productReference = A95ED16D60605BA2940B1BC2;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = BD2FABF4D24D5A447E30E28E;
+			buildPhases = (B09065857A55DFDABCD451E6, 52B703575F00F8C0325F4500, 3C6DC353C96D60F09354E5C2, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		B7AF790EABB5924B47E91D22 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker3.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E26489674E62CAA3B8BF3931 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		634140AD2590E92EDE9EC7C8 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		32EAACE5F37D57DD24CBAC88 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D1ABD9E805513F812A47F954 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 4";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker3";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		A7586FB2A58A52AFE7804A8C = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 4";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker3";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		4C48E51A345587651CB3AD63 = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (D1ABD9E805513F812A47F954, A7586FB2A58A52AFE7804A8C, );
+		};
+		2D017B2F2B7686E218A5FF20 = {
+			isa = PBXNativeTarget;
+			name = Blocker3;
+			productName = Blocker3;
+			productReference = B7AF790EABB5924B47E91D22;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 4C48E51A345587651CB3AD63;
+			buildPhases = (E26489674E62CAA3B8BF3931, 634140AD2590E92EDE9EC7C8, 32EAACE5F37D57DD24CBAC88, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		F7E9C83E2DE8D7034724C461 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker4.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		1646D2C8AC8E9246B2C4483E = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A39272327FEC210D31959E3 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C7B6B96579A76BE7E3579885 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D2AFDDBC1D30C4104D79665E = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 5";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker4";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		DCED27A1C2281CDA03A6224B = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 5";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker4";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		954E0842A5485999F542D1CA = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (D2AFDDBC1D30C4104D79665E, DCED27A1C2281CDA03A6224B, );
+		};
+		451BDBAF78F59CCDBE514401 = {
+			isa = PBXNativeTarget;
+			name = Blocker4;
+			productName = Blocker4;
+			productReference = F7E9C83E2DE8D7034724C461;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 954E0842A5485999F542D1CA;
+			buildPhases = (1646D2C8AC8E9246B2C4483E, 6A39272327FEC210D31959E3, C7B6B96579A76BE7E3579885, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		06643BF3926947ED6F5BF937 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker5.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2C60F32271DD863EEC43FD0A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		33E17E66E4C5549AB5764578 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		80DA632684D8D779BD415828 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E70B4E76951F695E341493C4 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 6";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker5";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		53E241ECA02851FC431540E2 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 6";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker5";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		55A14B52ABE9FA3B764ADF4B = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (E70B4E76951F695E341493C4, 53E241ECA02851FC431540E2, );
+		};
+		899E3BFE636A8DE6BC4F2EF5 = {
+			isa = PBXNativeTarget;
+			name = Blocker5;
+			productName = Blocker5;
+			productReference = 06643BF3926947ED6F5BF937;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 55A14B52ABE9FA3B764ADF4B;
+			buildPhases = (2C60F32271DD863EEC43FD0A, 33E17E66E4C5549AB5764578, 80DA632684D8D779BD415828, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		4680DD481E129F9C6BC76084 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker6.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		0E8C81B2792616C37EECDB04 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6E9D5988CAAE0BB8FAAAFD36 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6028E8C733A3B8CFCAD4F2B = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F53FE3E68822ACF06DF5BA1E = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 7";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker6";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		579A8496E7CBA661DF6351FE = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 7";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker6";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		353E2EE2C9BDF77FCF320D5E = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (F53FE3E68822ACF06DF5BA1E, 579A8496E7CBA661DF6351FE, );
+		};
+		4A7DCF06B3362C53B776F1BC = {
+			isa = PBXNativeTarget;
+			name = Blocker6;
+			productName = Blocker6;
+			productReference = 4680DD481E129F9C6BC76084;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 353E2EE2C9BDF77FCF320D5E;
+			buildPhases = (0E8C81B2792616C37EECDB04, 6E9D5988CAAE0BB8FAAAFD36, C6028E8C733A3B8CFCAD4F2B, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		45179BC7F589D068679D02F3 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = Blocker7.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2CBCF3E39F6D630D97D32893 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC7A29E6CE9E8B6B1CC63ECF = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		31F8FA58760E7BAF2B43D788 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8D602888F7571D06451CF3C1 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 8";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker7";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		1C96166C38419D767A84E19A = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = "Blocker 8";
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.blocker7";
+				INFOPLIST_FILE = Blocker.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		FEF7AC833BCEF5FB514963E9 = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (8D602888F7571D06451CF3C1, 1C96166C38419D767A84E19A, );
+		};
+		ECD9544649F60044B8AA102C = {
+			isa = PBXNativeTarget;
+			name = Blocker7;
+			productName = Blocker7;
+			productReference = 45179BC7F589D068679D02F3;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = FEF7AC833BCEF5FB514963E9;
+			buildPhases = (2CBCF3E39F6D630D97D32893, AC7A29E6CE9E8B6B1CC63ECF, 31F8FA58760E7BAF2B43D788, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (BEB4D6B95D29647625D09CB3, );
+			packageProductDependencies = ();
+		};
+		3D3CD4C03B71430D55FD42C4 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = ToqueSafari.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		4FA86124E586D943833AD9A7 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserCore;
+		};
+		A96F8A8DBD988C3DC36FA444 = {
+			isa = PBXBuildFile;
+			productRef = 4FA86124E586D943833AD9A7;
+		};
+		46FCF1101007B8D6E148D1B9 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		871DD99FD91F418D5E1BA1A0 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A96F8A8DBD988C3DC36FA444, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E711BF8D1C2EFCB9A5BF3143 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F3B4EA104777D705A8B12AE = {
+			isa = PBXShellScriptBuildPhase;
+			name = Scripts;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\"; cp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp \"$PROJECT_DIR/../Resources/blocking/smart.js\" \"$to/\"\n\"$PROJECT_DIR/../scripts/ios-scriptlets.py\" \"$PROJECT_DIR/../Resources/blocking/scriptlets.js\" \"$to/scriptlets.js\"\ncp \"$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png\" \"$to/icon.png\"\n";
+		};
+		FE6C4940E3892DC72933BDD0 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = Toque;
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.safari";
+				INFOPLIST_FILE = Safari.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		62DE97FF5ECD5DC08352542A = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = Toque;
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone.safari";
+				INFOPLIST_FILE = Safari.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				SKIP_INSTALL = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+		};
+		584CA330FA1AFF23F3D0E04D = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (FE6C4940E3892DC72933BDD0, 62DE97FF5ECD5DC08352542A, );
+		};
+		569BA802FB6D9A33E4BF67C3 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Safari;
+			sourceTree = "<group>";
+		};
+		C60737D992E34DE9E42DBB4C = {
+			isa = PBXNativeTarget;
+			name = ToqueSafari;
+			productName = ToqueSafari;
+			productReference = 3D3CD4C03B71430D55FD42C4;
+			productType = "com.apple.product-type.app-extension";
+			buildConfigurationList = 584CA330FA1AFF23F3D0E04D;
+			buildPhases = (46FCF1101007B8D6E148D1B9, 871DD99FD91F418D5E1BA1A0, E711BF8D1C2EFCB9A5BF3143, 9F3B4EA104777D705A8B12AE, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (569BA802FB6D9A33E4BF67C3, );
+			packageProductDependencies = (4FA86124E586D943833AD9A7, );
+		};
+		CF879EED88BFC7B4E8760EE4 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Toque.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		76CD23C23B4EAC7DDE149AE4 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserCore;
+		};
+		AD98297C57D57589EE8A23F8 = {
+			isa = PBXBuildFile;
+			productRef = 76CD23C23B4EAC7DDE149AE4;
+		};
+		E124BD329DE1A53CEB3E836A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7479A40001569307E5E6A629 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AD98297C57D57589EE8A23F8, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8577B09C4B33F8C32456A29E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D1C59BB7F9B37620331E373 = {
+			isa = PBXShellScriptBuildPhase;
+			name = "Page scripts";
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\" \"$to/vendor\"; mkdir -p \"$to/vendor\"\ncp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp -R \"$PROJECT_DIR/../Resources/vendor/darkreader.js\" \"$PROJECT_DIR/../Resources/vendor/readability\" \"$to/vendor/\"\n";
+		};
+		F0606B7614D1EB3AF1FC37D1 = {
+			isa = PBXBuildFile;
+			fileRef = E9C668597D36DC11B118AB24;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		F678E9AFFB483807760301F3 = {
+			isa = PBXBuildFile;
+			fileRef = BBF9866C8B693F1E372E644E;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		8D1E3C19C84556AA2D3D6B79 = {
+			isa = PBXBuildFile;
+			fileRef = A95ED16D60605BA2940B1BC2;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		91C022D534B6688935227396 = {
+			isa = PBXBuildFile;
+			fileRef = B7AF790EABB5924B47E91D22;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		A0D6A0BE1F53D2C917270584 = {
+			isa = PBXBuildFile;
+			fileRef = F7E9C83E2DE8D7034724C461;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		D32159DA5DB53F76DE87B8E5 = {
+			isa = PBXBuildFile;
+			fileRef = 06643BF3926947ED6F5BF937;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		1CF57F1012BC6F09AD7990E8 = {
+			isa = PBXBuildFile;
+			fileRef = 4680DD481E129F9C6BC76084;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		E36E32C30CC2CF71550CC239 = {
+			isa = PBXBuildFile;
+			fileRef = 45179BC7F589D068679D02F3;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		36339A30D2A7367D1A4BDB1C = {
+			isa = PBXBuildFile;
+			fileRef = 3D3CD4C03B71430D55FD42C4;
+			settings = {
+				ATTRIBUTES = (RemoveHeadersOnCopy, );
+			};
+		};
+		D136FCDED2C2D20F229C6B9F = {
+			isa = PBXCopyFilesBuildPhase;
+			name = "Embed Extensions";
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			runOnlyForDeploymentPostprocessing = 0;
+			files = (F0606B7614D1EB3AF1FC37D1, F678E9AFFB483807760301F3, 8D1E3C19C84556AA2D3D6B79, 91C022D534B6688935227396, A0D6A0BE1F53D2C917270584, D32159DA5DB53F76DE87B8E5, 1CF57F1012BC6F09AD7990E8, E36E32C30CC2CF71550CC239, 36339A30D2A7367D1A4BDB1C, );
+		};
+		877BF9688B3908C1CEF2E1F2 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = Toque;
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone";
+				INFOPLIST_FILE = Toque.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSCameraUsageDescription = "A website you are using asks for the camera.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "A website you are using asks for the microphone.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A website you are using asks where you are.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves a picture from a page.";
+			};
+		};
+		B444B1C54956B83E61F88E8D = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_KEY_CFBundleDisplayName = Toque;
+				TOQUE_GROUP = "group.net.berntson.agent-browser.phone";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "net.berntson.agent-browser.phone";
+				INFOPLIST_FILE = Toque.plist;
+				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSCameraUsageDescription = "A website you are using asks for the camera.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "A website you are using asks for the microphone.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A website you are using asks where you are.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Saves a picture from a page.";
+			};
+		};
+		D9B9B542741D10D5693EA2E9 = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (877BF9688B3908C1CEF2E1F2, B444B1C54956B83E61F88E8D, );
+		};
+		EB7AB8C40D60B5EC9B33FADF = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 74C539A479D9A44C183DE63B;
+			remoteInfo = Blocker0;
+		};
+		E9EC4D0C8637732229BE7FB6 = {
+			isa = PBXTargetDependency;
+			target = 74C539A479D9A44C183DE63B;
+			targetProxy = EB7AB8C40D60B5EC9B33FADF;
+		};
+		EE3A5ACFE973AF5B6437B59D = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 7779440244E863A77DC9D88B;
+			remoteInfo = Blocker1;
+		};
+		748400F8E88EC3C944BF2A8A = {
+			isa = PBXTargetDependency;
+			target = 7779440244E863A77DC9D88B;
+			targetProxy = EE3A5ACFE973AF5B6437B59D;
+		};
+		99063ED5EA7F04BCC8FD7BA0 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = A162BFB7E49397F0D4A8B759;
+			remoteInfo = Blocker2;
+		};
+		AE062140D2F4CC3E48FDEA42 = {
+			isa = PBXTargetDependency;
+			target = A162BFB7E49397F0D4A8B759;
+			targetProxy = 99063ED5EA7F04BCC8FD7BA0;
+		};
+		0E8C01324727E8A5FAAE4384 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 2D017B2F2B7686E218A5FF20;
+			remoteInfo = Blocker3;
+		};
+		E2EF69C05D76B026319FF72B = {
+			isa = PBXTargetDependency;
+			target = 2D017B2F2B7686E218A5FF20;
+			targetProxy = 0E8C01324727E8A5FAAE4384;
+		};
+		6EF951FE17F33250B4DD38C6 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 451BDBAF78F59CCDBE514401;
+			remoteInfo = Blocker4;
+		};
+		0F515B39C8FE0F6D2CDD7012 = {
+			isa = PBXTargetDependency;
+			target = 451BDBAF78F59CCDBE514401;
+			targetProxy = 6EF951FE17F33250B4DD38C6;
+		};
+		C090C9F719DD08BCBFA1607A = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 899E3BFE636A8DE6BC4F2EF5;
+			remoteInfo = Blocker5;
+		};
+		80B5FBDECB7B3618B3597240 = {
+			isa = PBXTargetDependency;
+			target = 899E3BFE636A8DE6BC4F2EF5;
+			targetProxy = C090C9F719DD08BCBFA1607A;
+		};
+		4C3B30037517F12A7B725723 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 4A7DCF06B3362C53B776F1BC;
+			remoteInfo = Blocker6;
+		};
+		2EFAF3423F391944E11F4260 = {
+			isa = PBXTargetDependency;
+			target = 4A7DCF06B3362C53B776F1BC;
+			targetProxy = 4C3B30037517F12A7B725723;
+		};
+		459FB08694E7E82D43C268D4 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = ECD9544649F60044B8AA102C;
+			remoteInfo = Blocker7;
+		};
+		27650D6A89259A29D177EF27 = {
+			isa = PBXTargetDependency;
+			target = ECD9544649F60044B8AA102C;
+			targetProxy = 459FB08694E7E82D43C268D4;
+		};
+		FBE6B1C7208FFCDAF14FB401 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = C60737D992E34DE9E42DBB4C;
+			remoteInfo = ToqueSafari;
+		};
+		19F41179A901BEC67E63466F = {
+			isa = PBXTargetDependency;
+			target = C60737D992E34DE9E42DBB4C;
+			targetProxy = FBE6B1C7208FFCDAF14FB401;
+		};
+		62475D9ED5C2C7FEA0E4B06A = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Toque;
+			sourceTree = "<group>";
+		};
+		462A6E4C1947BAA9CFE5FEDE = {
+			isa = PBXNativeTarget;
+			name = Toque;
+			productName = Toque;
+			productReference = CF879EED88BFC7B4E8760EE4;
+			productType = "com.apple.product-type.application";
+			buildConfigurationList = D9B9B542741D10D5693EA2E9;
+			buildPhases = (E124BD329DE1A53CEB3E836A, 7479A40001569307E5E6A629, 8577B09C4B33F8C32456A29E, 7D1C59BB7F9B37620331E373, D136FCDED2C2D20F229C6B9F, );
+			buildRules = ();
+			dependencies = (E9EC4D0C8637732229BE7FB6, 748400F8E88EC3C944BF2A8A, AE062140D2F4CC3E48FDEA42, E2EF69C05D76B026319FF72B, 0F515B39C8FE0F6D2CDD7012, 80B5FBDECB7B3618B3597240, 2EFAF3423F391944E11F4260, 27650D6A89259A29D177EF27, 19F41179A901BEC67E63466F, );
+			fileSystemSynchronizedGroups = (62475D9ED5C2C7FEA0E4B06A, );
+			packageProductDependencies = (76CD23C23B4EAC7DDE149AE4, );
+		};
+		7D531CC13202A4BE4758C71F = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Toque.plist;
+			sourceTree = "<group>";
+		};
+		FBE0185B9AA4BFD85FC88C9D = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Blocker.plist;
+			sourceTree = "<group>";
+		};
+		FA4C91A974FD395359F903DB = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Safari.plist;
+			sourceTree = "<group>";
+		};
+		526EF95025A05FDDA100421E = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Toque.entitlements;
+			sourceTree = "<group>";
+		};
+		FBDC4F23F93125BBEEAE800C = {
+			isa = PBXGroup;
+			children = (E9C668597D36DC11B118AB24, BBF9866C8B693F1E372E644E, A95ED16D60605BA2940B1BC2, B7AF790EABB5924B47E91D22, F7E9C83E2DE8D7034724C461, 06643BF3926947ED6F5BF937, 4680DD481E129F9C6BC76084, 45179BC7F589D068679D02F3, 3D3CD4C03B71430D55FD42C4, CF879EED88BFC7B4E8760EE4, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B28B7AF69320201D1CF206EB = {
+			isa = PBXGroup;
+			children = (BEB4D6B95D29647625D09CB3, 569BA802FB6D9A33E4BF67C3, 62475D9ED5C2C7FEA0E4B06A, 7D531CC13202A4BE4758C71F, FBE0185B9AA4BFD85FC88C9D, FA4C91A974FD395359F903DB, 526EF95025A05FDDA100421E, FBDC4F23F93125BBEEAE800C, );
+			sourceTree = "<group>";
+		};
+		89E1FD6268CC0F221A2BE178 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				SDKROOT = iphoneos;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+		};
+		E6DE6C99132752C914FEF632 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				SDKROOT = iphoneos;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+		};
+		862894B703A6DEDF96A9DD6C = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (89E1FD6268CC0F221A2BE178, E6DE6C99132752C914FEF632, );
+		};
+		98F54143AB4E86B28C3AFEE0 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2700;
+			};
+			developmentRegion = en;
+			knownRegions = (en, Base, );
+			hasScannedForEncodings = 0;
+			mainGroup = B28B7AF69320201D1CF206EB;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			packageReferences = (582681C2EAE02B3F3D399C0C, );
+			productRefGroup = FBDC4F23F93125BBEEAE800C;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (462A6E4C1947BAA9CFE5FEDE, 74C539A479D9A44C183DE63B, 7779440244E863A77DC9D88B, A162BFB7E49397F0D4A8B759, 2D017B2F2B7686E218A5FF20, 451BDBAF78F59CCDBE514401, 899E3BFE636A8DE6BC4F2EF5, 4A7DCF06B3362C53B776F1BC, ECD9544649F60044B8AA102C, C60737D992E34DE9E42DBB4C, );
+			buildConfigurationList = 862894B703A6DEDF96A9DD6C;
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0;
+}

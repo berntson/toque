@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>History</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look></head>
+<body>
+<main class="page">
+  <header class="top"><span class="meta" id="count"></span><span class="spacer"></span>
+    <select id="clear" aria-label="Clear history"><option value="">Clear…</option><option value="1">the last hour</option><option value="24">today</option><option value="168">this week</option><option value="all">all history</option></select>
+  </header>
+  <div id="nav"></div>
+  <div class="toolbar"><input type="search" id="q" placeholder="Search history" autofocus>
+    <label class="meta"><input type="checkbox" id="mine"> Hide Claude's browsing</label></div>
+  <div id="list"></div>
+</main>
+<script src="common.js"></script>
+<script>
+  $('#nav').innerHTML = nav('history');
+  let latest = 0;
+  async function draw() {
+    const q = $('#q').value.trim(), mine = ++latest;   // a slow search never covers a newer one
+    const rows = await call('history', q ? q.split(/\s+/) : [], { limit: '500' }, $('#mine').checked ? ['mine'] : []);
+    if (mine !== latest) return;
+    $('#count').textContent = rows.length === 500 ? '500 most recent' : rows.length + ' visits';
+    if (!rows.length) { $('#list').innerHTML = (q ? '<div class="empty">No matches</div>' : '<div class="empty">No history</div>'); return; }
+    const groups = new Map();
+    for (const r of rows) { const d = dayLabel(r.at); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(r); }
+    $('#list').innerHTML = [...groups].map(([day, rs]) => `<section class="card"><h2>${esc(day)}</h2>${rs.map((r) => `
+      <div class="row"><div class="when">${ago(r.at)}</div>${badge(r.url)}
+        <div class="main"><div class="title"><a href="${link(r.url)}">${esc(r.title || r.url)}</a></div><div class="sub">${esc(r.url)}</div></div>
+        ${r.actor === 'claude' ? '<span class="tag">Claude</span>' : ''}
+        <span class="actions"><button class="link" data-forget="${esc(r.url)}" title="Remove from history" aria-label="Remove from history">×</button></span>
+      </div>`).join('')}</section>`).join('');
+  }
+  $('#list').addEventListener('click', async (e) => {
+    const u = e.target.dataset.forget;
+    if (u) { await call('history forget', [u], {}, ['apply']); draw(); }
+  });
+  $('#q').addEventListener('input', debounce(draw));
+  $('#mine').addEventListener('change', draw);
+  $('#clear').addEventListener('change', async (e) => {
+    const v = e.target.value; e.target.value = '';
+    if (!v) return;
+    if (!confirm('Clear ' + (v === 'all' ? 'all history' : 'history from the last ' + (v === '1' ? 'hour' : v === '24' ? 'day' : 'week')) + '?')) return;
+    await call('history forget', [], v === 'all' ? {} : { since: v }, v === 'all' ? ['all', 'apply'] : ['apply']);
+    draw();
+  });
+  window.onBrowserChanged = (t) => { if (t.includes('history')) draw(); };
+  draw();
+</script>
+</body>
+</html>

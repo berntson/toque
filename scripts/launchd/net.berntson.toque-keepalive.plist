@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keeps sign-ins in Toque's session.keepAlive (a library proxy, any site added with
+     `toque keepalive add`) from going idle while Toque is closed: every 15 minutes
+     it opens Toque unseen, asks the session.keepAlive addresses that are due, and quits; nothing when Toque is
+     already running. Turn off with `toque settings set session.keepAliveClosed false`, or unload.
+     See scripts/toque-keepalive in the Toque repo; scripts/install-keepalive.sh installs it. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>net.berntson.toque-keepalive</string>
+  <key>ProgramArguments</key><array><string>HOME/.local/bin/toque-keepalive</string></array>
+  <key>StartInterval</key><integer>900</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>Nice</key><integer>10</integer>
+  <key>StandardOutPath</key><string>HOME/Library/Logs/Toque/keepalive.log</string>
+  <key>StandardErrorPath</key><string>HOME/Library/Logs/Toque/keepalive.log</string>
+</dict>
+</plist>

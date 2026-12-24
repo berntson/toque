@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Cross-site frame</title></head>
+<body style="font: 14px -apple-system, sans-serif">
+<!-- The cross-site frame of test/drive.html. -->
+<button id="far">Far button</button> <span id="farout"></span>
+<script>
+  document.getElementById('far').addEventListener('click', (e) => { document.getElementById('farout').textContent = 'far-clicked trusted=' + e.isTrusted; });
+</script>
+</body></html>

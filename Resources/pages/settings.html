@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<link rel="stylesheet" href="prefs.css">
+<link rel="stylesheet" href="look.css" data-look>
+<style>
+  /* App Kit's preferences window (the prefs part, vendored) in Toque's look: its --pk-* properties
+     from look.css's names. */
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  .pk-window {
+    --pk-ui-font: var(--style-font-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif);
+    --pk-mono: var(--style-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+    --pk-bg: var(--bg);
+    --pk-side: var(--bg2);
+    --pk-raised: var(--panel);
+    --pk-field: var(--bg);
+    --pk-fg: var(--ink);
+    --pk-muted: var(--soft);
+    --pk-faint: var(--soft);
+    --pk-line: var(--line);
+    --pk-line-strong: var(--line);
+    --pk-accent: var(--accent);
+    --pk-link: var(--accent);
+    --pk-sel: var(--hover);
+    --pk-hover: var(--hover);
+    --pk-modified: var(--theme-warn, #c98a1b);
+    --pk-warn: var(--theme-warn, #c98a1b);
+    --pk-error: var(--danger);
+    --pk-titlebar: 52px;
+  }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: 9px; background: var(--panel); color: var(--danger); box-shadow: 0 2px 12px #0004; }
+  .count { color: var(--soft); font-size: 12px; margin-right: 10px; }
+  .pk-row[data-inner] { padding-left: 32px; }
+  #dataFilter { width: 200px; }
+</style>
+</head>
+<body>
+<div id="prefs"></div>
+<script src="palette.bundle.js"></script>
+<script src="prefs.bundle.js"></script>
+<script src="common.js"></script>
+<script>
+  // Settings (⌘,): the window reads settings.json through `settings file`, writes the text it
+  // edited through `settings write` (Toque checks every value; login settings change only here),
+  // and redraws when settings change anywhere (`toque settings set`, the file, the palette).
+  const P = window.KitPrefs, K = window.KitPalette;
+  const mac = true;
+
+  // Keys as Toque writes them ("cmd+shift+t") or as the recorder does ("Mod+Shift+T").
+  const adapter = {
+    display: (t) => { const k = K.parseKey(t, mac); return k ? K.formatKey(k, mac) : t; },
+    canonical: (t) => { const k = K.parseKey(t, mac); return k ? K.keyIdentity(k) : null; },
+  };
+
+  // Toque's own categories' icons, Lucide's drawings (lucide-static 1.52.0, ISC; ICONS rule 12):
+  // app-window, file-text, shield, globe, download, key-round. The part draws the other categories'.
+  const ICONS = {
+    newtab: [['rect', { x: '2', y: '4', width: '20', height: '16', rx: '2' }], ['path', { d: 'M10 4v4' }], ['path', { d: 'M2 8h20' }], ['path', { d: 'M6 4v4' }]],
+    pages: [['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }],
+      ['path', { d: 'M14 2v5a1 1 0 0 0 1 1h5' }], ['path', { d: 'M10 9H8' }], ['path', { d: 'M16 13H8' }], ['path', { d: 'M16 17H8' }]],
+    privacy: [['path', { d: 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z' }]],
+    websites: [['circle', { cx: '12', cy: '12', r: '10' }], ['path', { d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' }], ['path', { d: 'M2 12h20' }]],
+    downloads: [['path', { d: 'M12 15V3' }], ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['path', { d: 'm7 10 5 5 5-5' }]],
+    logins: [['path', { d: 'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z' }],
+      ['circle', { cx: '16.5', cy: '7.5', r: '.5', fill: 'currentColor' }]],
+  };
+
+  // What the shared window has no control for, drawn as more rows in its own classes: the default
+  // browser (General), each site's own settings and the data sites keep (Websites).
+  const SITE = [
+    ['zoom', 'Page zoom', [50, 75, 85, 100, 115, 125, 150, 175, 200, 250, 300].map((n) => [String(n), n + '%'])],
+    ['dark', 'Dark pages', [['on', 'On'], ['off', 'Off']]],
+    ['block', 'Ad blocking', [['on', 'On'], ['off', 'Off']]],
+    ['popups', 'Pop-up windows', [['allow', 'Allow'], ['block', 'Block']]],
+    ['autoplay', 'Autoplay', [['no-sound', 'Muted only'], ['click', 'After a click'], ['allow', 'Always']]],
+    ['camera', 'Camera', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
+    ['microphone', 'Microphone', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
+    ['location', 'Location', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
+  ];
+  const web = { sites: {}, open: [], isDefault: true, data: null, shown: '', filter: '', sure: '' };
+
+  async function loadWebsites() {
+    const [sites, now] = await Promise.all([call('sites'), call('websites')]);
+    web.sites = Object.fromEntries(sites.map((s) => [s.host, s.settings || {}]));
+    web.open = now.open; web.isDefault = now.default;
+    // Refused outside the Settings window (a browser://settings tab): that section is left out.
+    if (web.data === null) web.data = await call('website data').catch(() => false);
+  }
+
+  function node(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+  const section = (title, rows) => rows.length ? node(`<div class="pk-section"><div class="pk-group">${esc(title)}</div><div class="pk-rows">${rows.join('')}</div></div>`) : null;
+  const row = (label, control, attrs = '') => `<div class="pk-row" ${attrs}><div class="pk-label"><div class="pk-t">${label}</div></div><div class="pk-ctl">${control}</div></div>`;
+  const button = (label, act, value = '', more = '') => `<button type="button" class="pk-button${more}" data-act="${act}" data-value="${esc(value)}">${label}</button>`;
+
+  function siteRows(host) {
+    const own = web.sites[host] || {}, open = web.shown === host;
+    const n = SITE.filter(([k]) => own[k] !== undefined).length;
+    const head = row(esc(host), `${n && !open ? `<span class="count">${n} changed</span>` : ''}${button(open ? 'Done' : 'Edit', 'site', host)}`);
+    if (!open) return head;
+    return head + SITE.map(([key, label, values]) => {
+      const v = own[key] === undefined ? '' : String(own[key]);
+      const list = v && !values.some(([x]) => x === v) ? [[v, key === 'zoom' ? v + '%' : v], ...values] : values;
+      return row(label, `<select class="pk-select" aria-label="${label} on ${esc(host)}" data-host="${esc(host)}" data-site-key="${key}"><option value="">Default</option>${list.map(([x, l]) => `<option value="${x}"${x === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`, 'data-inner');
+    }).join('');
+  }
+
+  function dataRows() {
+    const q = web.filter.toLowerCase(), hits = web.data.filter((s) => s.toLowerCase().includes(q));
+    const rows = hits.slice(0, 40).map((s) => row(esc(s), web.sure === s
+      ? `<div class="pk-buttons">${button('Remove', 'remove', s, ' pk-danger')}${button('Cancel', 'keep')}</div>` : button('Remove…', 'sure', s)));
+    if (hits.length > 40) rows.push(row(`<span class="count">${hits.length - 40} more: type part of a name</span>`, ''));
+    return [row('Find a site', `<input type="search" class="pk-text" id="dataFilter" aria-label="Find a site" value="${esc(web.filter)}">`), ...rows];
+  }
+
+  class ToquePrefs extends P.PrefsWindow {
+    categoryBody(id) {
+      const out = super.categoryBody(id);
+      if (id === 'General') out.unshift(section('Default browser', [web.isDefault ? row('Toque opens links from other apps', '') : row('Open links from other apps in Toque', button('Set as Default…', 'default'))]));
+      if (id === 'Websites') {
+        const own = Object.keys(web.sites).filter((h) => SITE.some(([k]) => web.sites[h][k] !== undefined) && !web.open.includes(h));
+        out.push(section('Open now', web.open.map(siteRows)), section('Other websites with their own settings', own.map(siteRows)));
+        if (web.data) out.push(section('Cookies and website data', dataRows()));
+      }
+      return out;
+    }
+  }
+
+  let win;
+  const redraw = () => { if (win) win.render(); };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const v = b.dataset.value;
+    try {
+      if (b.dataset.act === 'site') web.shown = web.shown === v ? '' : v;
+      if (b.dataset.act === 'sure') web.sure = v;
+      if (b.dataset.act === 'keep') web.sure = '';
+      if (b.dataset.act === 'remove') { web.sure = ''; web.data = await call('website data remove', [v]); }
+      if (b.dataset.act === 'default') web.isDefault = await call('default browser');
+    } catch (err) { sayProblem('That didn’t work', err); }
+    redraw();
+  });
+  document.addEventListener('change', async (e) => {
+    const s = e.target;
+    if (!s.dataset.siteKey) return;
+    try { await call('site', [s.dataset.host, s.dataset.siteKey, s.value || 'unset']); await loadWebsites(); } catch (err) { sayProblem('Couldn’t change that', err); }
+    redraw();
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'dataFilter') return;
+    web.filter = e.target.value; web.sure = '';
+    const at = e.target.selectionStart;
+    redraw();
+    const f = $('#dataFilter'); f.focus(); f.setSelectionRange(at, at);
+  });
+
+  async function boot() {
+    await loadWebsites();
+    const [schema, commands, file] = await Promise.all([call('settings', ['schema']), call('commands'), call('settings', ['file'])]);
+    const host = {
+      read: () => call('settings', ['file']),
+      write: (text, base) => call('settings write', [text], { base }),
+      openFile: () => call('settings open'),
+      revealFile: () => call('reveal', [file.path]),
+    };
+    win = new ToquePrefs({
+      appName: 'Toque',
+      schema,
+      validate: P.validator(schema),
+      host,
+      header: '// Toque settings: only differences from the defaults. `toque settings docs` lists them.\n',
+      schemaRef: './settings.schema.json',
+      keyboard: { setting: 'keys', commands, adapter, onMac: mac },
+      icons: ICONS,
+      storage: (() => { try { return localStorage; } catch { return undefined; } })(),
+    });
+    window.toquePrefs = win;
+    document.getElementById('prefs').replaceWith(win.el);
+    await win.load();
+    // An address names a category (browser://settings#Privacy).
+    const fromHash = () => { const c = decodeURIComponent(location.hash.slice(1)); if (c) win.show(c); };
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    let look = win.values()['look.window'];
+    // Opened again: the sites open and the data kept have changed since.
+    window.onSettingsShown = async () => { web.data = null; await loadWebsites(); if (!win.typing()) redraw(); };
+    window.onBrowserChanged = async (t) => {
+      if (t.includes('sites')) { await loadWebsites(); if (!win.typing()) redraw(); }
+      if (!t.includes('settings')) return;
+      await win.refresh();
+      // Another window look has another toolbar list: the schema says which.
+      if (win.values()['look.window'] !== look) location.reload();
+    };
+    win.focusSearch();
+  }
+
+  boot().catch((e) => { document.body.textContent = 'Couldn’t open Settings. ' + e.message; });
+</script>
+</body>
+</html>

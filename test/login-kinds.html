@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Kinds</title>
+<header><button onclick="say('menu')">Menu</button></header><div id="kind"></div><p id="out">untouched</p>
+<script>
+// Forms that are and are not for signing in (scripts/login-check.sh): ?delete, ?invite, ?formless, ?step
+const say = (w) => { out.textContent = w + ' pressed'; };
+const kinds = {
+  delete: '<form onsubmit="say(\'delete\'); return false">Confirm <input type="password" name="confirm"><button>Delete my account forever</button></form>',
+  invite: '<form onsubmit="say(\'invite\'); return false"><input type="email" name="email" formnovalidate><button formnovalidate>Invite a colleague</button></form>',
+  formless: '<input name="email" autocomplete="username"><input type="password" name="password"><button onclick="say(\'sign in\')">Sign in</button>',
+  step: '<form onsubmit="step(); return false"><input name="user" autocomplete="username"><button>Continue</button></form>',
+};
+const step = () => { kind.innerHTML = '<form onsubmit="say(\'second step\'); return false"><input type="password" name="pw"><button>Next</button></form>'; };
+kind.innerHTML = kinds[location.search.slice(1)];
+</script>

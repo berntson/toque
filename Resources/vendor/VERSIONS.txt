@@ -1,0 +1,10 @@
+darkreader 4.9.133 (MIT)
+@mozilla/readability 0.6.0 (Apache-2.0), readability/ (the reader view; fetched 18 October 2026)
+Fetched with npm pack, 17 October 2026. Do not edit; replace with a newer release.
+
+App Kit palette (parts/palette): demo/palette.bundle.js and palette.css from App Kit commit 6823774 (2026-10-26; prefixes).
+  The author's own part; copied, not synced. Refresh: git -C "App Kit" show HEAD:parts/palette/demo/palette.bundle.js.
+
+App Kit prefs (parts/prefs): dist/prefs.bundle.js and prefs.css from App Kit commit 045d4e2 (2026-10-22): no
+  descriptions under rows, sentence-case labels (INTERFACE W6, T4).
+  The author's own part; copied, not synced. Refresh: git -C "App Kit" show HEAD:parts/prefs/dist/prefs.bundle.js (and prefs.css).

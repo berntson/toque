@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog type test</title></head>
+<body>
+<!-- A fixture for hopper#2179: `type TEXT REF` into a dialog that closes when clicked must not send
+     the keys to whatever has the focus afterwards. The page logs every key it receives. -->
+<button id="opener">Open the dialog</button>
+<div role="dialog" id="dlg" aria-label="Code">
+  <label>Code <input id="code"></label>
+</div>
+<div id="hint">A note that hands the focus back to the button</div>
+<!-- hopper#955: a date field whose picker takes the focus as the field is pressed. -->
+<p><label>Date <input id="date" placeholder="Mmm d, yyyy"></label></p>
+<div id="picker" tabindex="-1">A calendar</div>
+<p id="keys">keys:</p>
+<script>
+const opener = document.getElementById('opener');
+// The dialog closes as the field is pressed, and the focus goes back to its opener.
+document.getElementById('code').addEventListener('mousedown', (ev) => { ev.preventDefault(); document.getElementById('dlg').remove(); opener.focus(); });
+document.getElementById('hint').addEventListener('mousedown', (ev) => { ev.preventDefault(); opener.focus(); });
+document.getElementById('date').addEventListener('mousedown', (ev) => { ev.preventDefault(); document.getElementById('picker').focus(); });
+document.addEventListener('keydown', (ev) => { document.getElementById('keys').textContent += ev.key; });
+</script>
+</body>
+</html>

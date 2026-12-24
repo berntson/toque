@@ -1,0 +1,16 @@
+#!/bin/zsh
+# Keeps sign-ins that end when idle (a library proxy, and any site in session.keepAlive)
+# alive while Toque is closed
+# (net.berntson.toque-keepalive, every 15 minutes). If Toque is running it does nothing: the app
+# asks itself. Otherwise it starts Toque unseen with --keepalive-once, which asks the
+# session.keepAlive addresses that are due (each on its own varied schedule) with the user's cookies
+# and quits (KeepAlive.swift). Never signs in.
+#   toque-keepalive      run one check now (the scheduled run does the same)
+# Lives in the Toque repo (scripts/); scripts/install-keepalive.sh copies it to ~/.local/bin, since
+# launchd jobs may not read ~/Documents. The job: scripts/launchd/net.berntson.toque-keepalive.plist.
+set -uo pipefail
+if pgrep -xq Toque; then exit 0; fi
+APP="$HOME/Applications/Toque.app"
+[[ -d $APP ]] || { echo "$(date '+%F %T') no $APP"; exit 1; }
+/usr/bin/open -g -j -a "$APP" --args --keepalive-once
+echo "$(date '+%F %T') checked"

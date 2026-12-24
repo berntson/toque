@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Combo test</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 30px; }
+  .combo { display: inline-block; min-width: 120px; padding: 6px 10px; border: 1px solid #999; border-radius: 4px; cursor: pointer; position: relative; margin: 6px 0; }
+  .pop { position: absolute; left: 0; top: 100%; background: #fff; border: 1px solid #999; z-index: 5; list-style: none; margin: 0; padding: 0; }
+  .pop [role=option] { padding: 4px 10px; white-space: nowrap; }
+  .pop [role=option]:hover { background: #def; }
+  .cal { position: absolute; left: 0; top: 100%; background: #fff; border: 1px solid #999; z-index: 5; padding: 6px; }
+  .cal button { width: 30px; }
+  .row { margin: 10px 0; }
+</style>
+</head>
+<body>
+<!-- A fixture for scripts/drive-check.sh: custom ARIA comboboxes and a date picker in the style of
+     React component libraries (Zoom's meeting form): divs with role=combobox that open on mousedown,
+     pop-ups drawn on the next animation frame, a read-only date input. -->
+<h1>Combo test</h1>
+<div class="row"><span id="when-l">When</span>
+  <div class="combo" id="date" role="combobox" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="when-l">
+    <input id="date-input" readonly value="10/19/2026" aria-label="Date" style="border:0;width:100px;cursor:pointer">
+  </div>
+</div>
+<div class="row"><span id="time-l">Time</span>
+  <div class="combo" id="time" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="time-l">10:00</div>
+  <div class="combo" id="ampm" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="AM or PM">AM</div>
+</div>
+<div class="row"><span id="zone-l">Time zone</span>
+  <div class="combo" id="zone" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="zone-l">
+    <input id="zone-input" aria-label="Search time zones" style="border:0;width:160px" value="Chicago">
+  </div>
+</div>
+<p id="out"></p>
+<script>
+  const out = (s) => { document.getElementById('out').textContent += ' ' + s; };
+  let open = null;
+  const close = () => { if (open) { open.pop.remove(); open.el.setAttribute('aria-expanded', 'false'); open = null; } };
+  // Pop-ups appear on the next animation frame, as with Popper and React transitions.
+  const later = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
+  const listbox = (el, options, pick) => {
+    el.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.pop')) return;
+      e.preventDefault();
+      if (open && open.el === el) { close(); return; }
+      close();
+      el.setAttribute('aria-expanded', 'true');
+      el.focus();
+      later(() => {
+        const ul = document.createElement('ul');
+        ul.className = 'pop'; ul.setAttribute('role', 'listbox');
+        for (const o of options) {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option'); li.textContent = o;
+          li.addEventListener('click', (ev) => { if (!ev.isTrusted) return; pick(o); close(); });
+          ul.append(li);
+        }
+        el.append(ul);
+        open = { el, pop: ul };
+      });
+    });
+  };
+  const times = []; for (let h = 1; h <= 12; h++) for (const m of ['00', '30']) times.push(h + ':' + m);
+  const time = document.getElementById('time'), ampm = document.getElementById('ampm');
+  listbox(time, times, (o) => { time.firstChild.textContent = o; out('time=' + o); });
+  listbox(ampm, ['AM', 'PM'], (o) => { ampm.firstChild.textContent = o; out('ampm=' + o); });
+  // Typing into the search box filters; Enter picks the first match.
+  const zone = document.getElementById('zone'), zi = document.getElementById('zone-input');
+  const zones = ['America/Chicago', 'America/Vancouver', 'Europe/Stockholm', 'Europe/London'];
+  zi.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const m = zones.find((z) => z.toLowerCase().includes(zi.value.toLowerCase()));
+    if (m) { zi.value = m; out('zone=' + m); }
+  });
+  // The date picker: a calendar of buttons, month by month.
+  const date = document.getElementById('date'), di = document.getElementById('date-input');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  let shown = new Date(2026, 9, 1);
+  const drawCal = (box) => {
+    box.textContent = '';
+    const head = document.createElement('div');
+    const prev = document.createElement('button'); prev.textContent = '‹'; prev.setAttribute('aria-label', 'Previous month');
+    const next = document.createElement('button'); next.textContent = '›'; next.setAttribute('aria-label', 'Next month');
+    const title = document.createElement('span'); title.textContent = ' ' + MONTHS[shown.getMonth()] + ' ' + shown.getFullYear() + ' ';
+    prev.onclick = () => { shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1); drawCal(box); };
+    next.onclick = () => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); drawCal(box); };
+    head.append(prev, title, next); box.append(head);
+    const grid = document.createElement('div'); grid.setAttribute('role', 'grid');
+    const days = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
+    for (let d = 1; d <= days; d++) {
+      const b = document.createElement('button');
+      b.setAttribute('role', 'gridcell'); b.textContent = d;
+      b.setAttribute('aria-label', MONTHS[shown.getMonth()] + ' ' + d + ', ' + shown.getFullYear());
+      b.onclick = (ev) => {
+        if (!ev.isTrusted) return;
+        const v = String(shown.getMonth() + 1).padStart(2, '0') + '/' + String(d).padStart(2, '0') + '/' + shown.getFullYear();
+        di.value = v; out('date=' + v); closeCal();
+      };
+      grid.append(b);
+    }
+    box.append(grid);
+  };
+  let cal = null;
+  const closeCal = () => { if (cal) { cal.remove(); cal = null; date.setAttribute('aria-expanded', 'false'); } };
+  date.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.cal')) return;
+    if (cal) { closeCal(); return; }
+    close();
+    date.setAttribute('aria-expanded', 'true');
+    later(() => { cal = document.createElement('div'); cal.className = 'cal'; cal.setAttribute('role', 'dialog'); drawCal(cal); date.append(cal); });
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (open && !open.el.contains(e.target)) close();
+    if (cal && !date.contains(e.target)) closeCal();
+  });
+</script>
+<!-- hopper#1789: `choose` checks the choice took. A menu whose page puts it back, and a menu
+     hidden under a drawn drop-down (as some help desks draw them). -->
+<p><label>Campus <select id="stubborn"><option value="">Choose</option><option value="north">North</option></select></label></p>
+<p><label for="hiddenmenu">Building</label> <span id="drawn" role="combobox" tabindex="0">Choose</span>
+  <select id="hiddenmenu" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)"><option value="">Choose</option><option value="main">Main Hall</option></select></p>
+<script>document.getElementById('stubborn').addEventListener('change', (ev) => setTimeout(() => { ev.target.value = ''; }, 0));</script>
+</body>
+</html>

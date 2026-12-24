@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Bugs page</title>
+<style>#cover{position:fixed;left:0;top:300px;width:400px;height:60px;z-index:9}</style>
+<h1 id="top">Bugs</h1>
+<p><a id="mail" href="mailto:nobody@example.invalid" onclick="event.preventDefault()">mail</a>
+<a id="hash" href="#part">part</a> <a id="blank" href="page.html?blank" target="_blank">new tab</a> <a id="file" href="file.bin" download>file</a></p>
+<select id="course" aria-label="Course"><option value="0">Pick</option><option value="1">Maths</option><option value="1">Logic</option></select>
+<p style="position:absolute;top:240px"><label>Alpha <input id="alpha" value="keepme"></label></p>
+<p style="position:absolute;top:310px"><label>Beta <input id="beta"></label></p>
+<div id="cover" onmousedown="event.preventDefault()"></div>
+<p style="position:absolute;top:380px"><label>Password <input id="pw" type="password" name="pw"></label> <button id="showpw" onclick="pw.type='text'">Show password</button></p>
+<div id="holder" style="position:absolute;top:440px"><label>Ghost <input id="ghost"></label></div>
+<button id="ask" style="position:absolute;top:500px" onclick="confirm('Really?')">Ask</button>
+<iframe name="sub" src="sub.html" style="position:absolute;top:560px;width:200px;height:60px"></iframe>
+<div style="height:2000px"></div><h2 id="part">Part</h2>

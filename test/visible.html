@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Visible test</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 30px; }
+  #spin { width: 40px; height: 40px; background: #36c; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  pre { font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<!-- A fixture for scripts/visible-check.sh: records over time whether a page
+     is drawing, focused and running its timers (docs/SPEC.md, "Claude's windows"). -->
+<h1>Visible test</h1>
+<div id="spin"></div>
+<canvas id="c" width="200" height="40"></canvas>
+<pre id="out"></pre>
+<script>
+  // Each second gets a bucket: what the page reported and how often each kind of callback ran.
+  const t0 = performance.now();
+  const log = window.__log = { events: [], seconds: [] };
+  let cur = null;
+  const bucket = () => {
+    const s = Math.floor((performance.now() - t0) / 1000);
+    if (!cur || cur.s !== s) {
+      cur = { s, at: Date.now(), vis: document.visibilityState, hidden: document.hidden, hasFocus: document.hasFocus(),
+              raf: 0, rafGap: 0, iv: 0, ivGap: 0, chain: 0, io: 0, paintsSeen: 0 };
+      log.seconds.push(cur);
+      if (log.seconds.length > 3600) log.seconds.shift();
+    }
+    return cur;
+  };
+  for (const name of ['visibilitychange', 'focus', 'blur', 'pagehide', 'pageshow', 'freeze', 'resume'])
+    (name === 'visibilitychange' || name === 'freeze' || name === 'resume' ? document : window)
+      .addEventListener(name, () => log.events.push([Date.now(), name, document.visibilityState, document.hasFocus()]));
+
+  // Animation frames, and a canvas drawn in each (so a frame is a frame that draws).
+  const ctx = document.getElementById('c').getContext('2d');
+  let lastRaf = 0, frames = 0;
+  const raf = (ts) => {
+    const b = bucket();
+    if (lastRaf) b.rafGap = Math.max(b.rafGap, ts - lastRaf);
+    lastRaf = ts; b.raf++; frames++;
+    ctx.fillStyle = `hsl(${frames % 360} 60% 50%)`; ctx.fillRect(frames % 200, 0, 4, 40);
+    requestAnimationFrame(raf);
+  };
+  requestAnimationFrame(raf);
+
+  // A 50 ms interval (hidden pages are clamped to about 1 s), and a nested setTimeout(0) chain
+  // (4 ms after the fifth level, much slower when throttled).
+  let lastIv = performance.now();
+  setInterval(() => { const n = performance.now(), b = bucket(); b.iv++; b.ivGap = Math.max(b.ivGap, n - lastIv); lastIv = n; }, 50);
+  const chain = () => { bucket().chain++; setTimeout(chain, 0); };
+  chain();
+
+  // Rendering updates seen another way: an IntersectionObserver on an element that moves each frame
+  // runs its callbacks in the rendering step, never on a timer.
+  const mover = document.createElement('div');
+  mover.style.cssText = 'position:absolute; left:0; width:1px; height:1px; top:0';
+  document.body.append(mover);
+  new IntersectionObserver(() => { bucket().io++; }).observe(mover);
+  setInterval(() => { mover.style.top = (mover.style.top === '0px' ? '-5px' : '0px'); }, 100);
+
+  // Samples state once a second even when nothing else runs.
+  setInterval(() => { const b = bucket(); b.vis = document.visibilityState; b.hasFocus = document.hasFocus(); }, 1000);
+
+  // Summary over the last N whole seconds (default 10), for the check script.
+  window.__summary = (n = 10) => {
+    const done = log.seconds.slice(0, -1).slice(-n);
+    const sum = (k) => done.reduce((a, b) => a + b[k], 0);
+    const max = (k) => Math.round(done.reduce((a, b) => Math.max(a, b[k]), 0));
+    return { seconds: done.length, visible: done.every((b) => b.vis === 'visible'), hidden: done.some((b) => b.hidden),
+             hasFocus: done.every((b) => b.hasFocus), rafPerSec: Math.round(sum('raf') / Math.max(1, done.length)),
+             rafMaxGapMs: max('rafGap'), intervalPerSec: +(sum('iv') / Math.max(1, done.length)).toFixed(1),
+             intervalMaxGapMs: max('ivGap'), chainPerSec: Math.round(sum('chain') / Math.max(1, done.length)),
+             ioPerSec: +(sum('io') / Math.max(1, done.length)).toFixed(1), events: log.events.slice(-10) };
+  };
+  // The title says whether the page is focused, so a check can read it with `toque tabs` (no
+  // action, which would move the focus to this tab).
+  const title = () => { document.title = `Visible test focus=${document.hasFocus()} last=${log.events.at(-1)?.[1]}`; };
+  for (const name of ['focus', 'blur']) window.addEventListener(name, title);
+  setInterval(title, 500);
+  setInterval(() => { document.getElementById('out').textContent = JSON.stringify(window.__summary(5), null, 1); }, 1000);
+</script>
+</body>
+</html>

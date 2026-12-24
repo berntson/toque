@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Guide</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look>
+<style>
+  .card.doc { line-height: 1.55; padding: 4px 26px 26px; }
+  .doc h1 { font-size: 1.7em; } .card.doc h2 { font-size: 1.25em; font-weight: 600; margin: 1.8em 0 .4em; padding: 0; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .doc code { font: .9em var(--style-font-mono, ui-monospace, monospace); }
+  .doc pre { overflow-x: auto; padding: 10px 14px; border-radius: 8px; background: var(--hover); }
+  .doc table { border-collapse: collapse; width: 100%; } .doc td, .doc th { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .doc a { color: var(--accent); } .doc li { margin: .3em 0; }
+</style>
+</head>
+<body>
+<main class="page"><div id="nav"></div><section class="card doc" id="doc"></section></main>
+<script src="common.js"></script>
+<script>
+  // The documentation as it is in docs/ (Markdown), drawn here: headings, lists, tables, code, links.
+  const DOCS = { guide: ['GUIDE.md', 'Using Toque'], keys: ['keys.md', 'Keys'], logins: ['LOGINS.md', 'Logins'], driving: ['DRIVING.md', 'Driving with toque'] };
+  const slug = (s) => s.toLowerCase().replace(/[^\w -]/g, '').trim().replace(/ /g, '-');
+  function inline(s) {
+    const kept = [];
+    const keep = (h) => `\u0001${kept.push(h) - 1}\u0002`;
+    return esc(s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`))
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, to) => {
+        const doc = Object.keys(DOCS).find((k) => DOCS[k][0] === to.split('#')[0].split('/').pop());
+        return doc ? keep(`<a href="#${doc}">${esc(text.endsWith('.md') ? DOCS[doc][1] : text)}</a>`) : /^https?:/.test(to) ? keep(`<a href="${esc(to)}">${esc(text)}</a>`) : text;
+      }))
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+      .replace(/\u0001(\d+)\u0002/g, (_, n) => kept[n]);
+  }
+  function draw(md) {
+    const out = [], lines = md.split('\n');
+    for (let i = 0; i < lines.length;) {
+      const l = lines[i];
+      if (l.startsWith('```')) {
+        const code = [];
+        for (i++; i < lines.length && !lines[i].startsWith('```'); i++) code.push(lines[i]);
+        i++; out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      } else if (/^#+ /.test(l)) {
+        const n = l.match(/^#+/)[0].length, text = l.slice(n + 1);
+        out.push(`<h${n} id="${slug(text)}">${inline(text)}</h${n}>`); i++;
+      } else if (l.startsWith('|')) {
+        const rows = [];
+        for (; i < lines.length && lines[i].startsWith('|'); i++) if (!/^\|[\s:|-]+\|$/.test(lines[i])) rows.push(lines[i].slice(1).replace(/\|\s*$/, '').split('|'));
+        out.push('<table>' + rows.map((r, n) => '<tr>' + r.map((c) => (n ? `<td>${inline(c.trim())}</td>` : `<th>${inline(c.trim())}</th>`)).join('') + '</tr>').join('') + '</table>');
+      } else if (/^([-*]|\d+\.) /.test(l)) {
+        const tag = /^\d/.test(l) ? 'ol' : 'ul', items = [];
+        for (; i < lines.length && lines[i].trim() && (/^([-*]|\d+\.) /.test(lines[i]) || /^\s/.test(lines[i])); i++) {
+          if (/^([-*]|\d+\.) /.test(lines[i])) items.push(lines[i].replace(/^([-*]|\d+\.) /, '')); else items[items.length - 1] += ' ' + lines[i].trim();
+        }
+        out.push(`<${tag}>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</${tag}>`);
+      } else if (!l.trim()) i++;
+      else {
+        const p = [];
+        for (; i < lines.length && lines[i].trim() && !/^(#+ |```|\||[-*] |\d+\. )/.test(lines[i]); i++) p.push(lines[i].trim());
+        if (!p.length) p.push(lines[i++]);
+        out.push(`<p>${inline(p.join(' '))}</p>`);
+      }
+    }
+    return out.join('\n');
+  }
+  async function show() {
+    const id = DOCS[location.hash.slice(1)] ? location.hash.slice(1) : 'guide';
+    $('#nav').innerHTML = '<nav class="pages">' + Object.entries(DOCS).map(([k, d]) => `<a href="#${k}" class="${k === id ? 'here' : ''}">${d[1]}</a>`).join('') + '</nav>';
+    $('#doc').innerHTML = draw(await (await fetch(DOCS[id][0])).text());
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>

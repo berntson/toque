@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Drive test</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 30px; }
+  #hover { padding: 10px; background: #eee; width: 200px; }
+  #hover:hover { background: #cde; }
+  #track { position: relative; width: 300px; height: 20px; background: #ddd; margin: 20px 0; }
+  #knob { position: absolute; left: 0; top: 0; width: 20px; height: 20px; background: #36c; }
+  #src, #dst { display: inline-block; width: 90px; height: 50px; margin: 10px; background: #fea; }
+  #dst { background: #aef; }
+  #tall { height: 3000px; background: linear-gradient(#fff, #ccc); }
+  iframe { width: 420px; height: 160px; border: 2px solid #999; }
+</style>
+</head>
+<body>
+<!-- A fixture for scripts/drive-check.sh: locators, hover, drag, scroll, frames, console, storage. -->
+<h1>Drive test</h1>
+<nav><a href="#one">One</a> <a href="#two">Two</a></nav>
+<label>Email <input id="email" placeholder="you@example.com"></label>
+<label><input type="checkbox" id="agree"> Agree</label>
+<button id="go" data-testid="go">Go now</button>
+<button id="other">Another button</button>
+<div role="button" aria-label="Close panel" id="closer">×</div>
+<div id="hover">Hover me</div>
+<div id="track"><div id="knob"></div></div>
+<div id="src" draggable="true">drag me</div><div id="dst">drop here</div>
+<p id="out"></p>
+<iframe id="same" srcdoc="<button id=inner onclick=&quot;parent.document.getElementById('out').textContent += ' inner-clicked trusted=' + event.isTrusted&quot;>Inner button</button>"></iframe>
+<iframe id="cross"></iframe>
+<div id="tall">tall</div>
+<script>
+  const out = (s) => { document.getElementById('out').textContent += ' ' + s; };
+  document.getElementById('go').addEventListener('click', (e) => { out('go-clicked trusted=' + e.isTrusted); console.log('go was clicked', { n: 1 }); });
+  document.getElementById('go').addEventListener('dblclick', (e) => out('go-dblclicked'));
+  document.getElementById('other').addEventListener('click', (e) => { out('other-clicked meta=' + e.metaKey + ' shift=' + e.shiftKey); });
+  document.getElementById('closer').addEventListener('contextmenu', (e) => { e.preventDefault(); out('context'); });
+  document.getElementById('hover').addEventListener('mouseenter', (e) => out('hovered trusted=' + e.isTrusted));
+  document.addEventListener('keydown', (e) => { if (e.metaKey || e.key === 'F5' || e.key === 'Home') out('key=' + e.key + (e.metaKey ? '+meta' : '') + ' trusted=' + e.isTrusted); });
+  const knob = document.getElementById('knob');
+  let dragging = false, startX = 0;
+  knob.addEventListener('mousedown', (e) => { dragging = true; startX = e.clientX - knob.offsetLeft; });
+  document.addEventListener('mousemove', (e) => { if (dragging) knob.style.left = Math.max(0, Math.min(280, e.clientX - startX)) + 'px'; });
+  document.addEventListener('mouseup', () => { if (dragging) { dragging = false; out('knob=' + knob.style.left); } });
+  const src = document.getElementById('src'), dst = document.getElementById('dst');
+  src.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'x'));
+  dst.addEventListener('dragover', (e) => e.preventDefault());
+  dst.addEventListener('drop', (e) => { e.preventDefault(); out('dropped'); });
+  addEventListener('wheel', (e) => { window.__wheels = (window.__wheels || 0) + 1; }, { passive: true });
+  // ?frame=PORT: the cross-site frame comes from 127.0.0.1 on that port (the page is on localhost).
+  const port = new URLSearchParams(location.search).get('frame');
+  if (port) document.getElementById('cross').src = 'http://127.0.0.1:' + port + '/frame.html';
+  document.cookie = 'drivetest=yes; path=/';
+  localStorage.setItem('drive', 'stored');
+  setTimeout(() => { fetch('/drive.html?late=1'); }, 50);
+  setTimeout(() => { throw new Error('a deliberate page error'); }, 100);
+</script>
+</body>
+</html>

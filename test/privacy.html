@@ -1,0 +1,74 @@
+<!doctype html><meta charset="utf-8"><title>privacy</title>
+<!-- What a page can read about the browser (docs/PRIVACY.md). Serve with test/echo.py, which also
+     records the headers of every request; window.inventory() returns everything as JSON. Used in
+     docs/PRIVACY.md; ?report=1 posts the readout back, for a run in Safari. -->
+<img id="px" src="/px.gif" width="1" height="1">
+<a id="out" href="http://127.0.0.1:8766/landing?utm_source=x&fbclid=y&gclid=z&keep=1">cross-site link</a>
+<script>
+const hash = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; };
+function canvas() {
+  const c = document.createElement('canvas'); c.width = 60; c.height = 30;
+  const g = c.getContext('2d'); g.fillStyle = 'rgb(10,20,30)'; g.fillRect(0, 0, 60, 30);
+  const d = g.getImageData(0, 0, 60, 30).data; let off = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] !== 10 || d[i+1] !== 20 || d[i+2] !== 30 || d[i+3] !== 255) off++;
+  g.font = '14px Helvetica'; g.fillStyle = '#f60'; g.fillText('Toque fp ✓', 2, 20);
+  return { pixelsOff: off, hash: hash(c.toDataURL()) };
+}
+function webgl() {
+  const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return null;
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return { vendor: gl.getParameter(gl.VENDOR), renderer: gl.getParameter(gl.RENDERER),
+    unmaskedVendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : null,
+    unmaskedRenderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+    extensions: (gl.getSupportedExtensions() || []).length, maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+}
+async function audio() {
+  try { const ac = new OfflineAudioContext(1, 4410, 44100); const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 1000;
+    const comp = ac.createDynamicsCompressor(); o.connect(comp); comp.connect(ac.destination); o.start(0);
+    const ch = (await ac.startRendering()).getChannelData(0); let s = 0; for (let i = 0; i < ch.length; i++) s += Math.abs(ch[i]); return s.toFixed(9);
+  } catch (e) { return 'err ' + e; }
+}
+function fonts() {
+  // Width test: a font the page can use draws the probe string at a different width from the fallback.
+  const names = ['Arial Unicode MS', 'STIX Two Math', 'Helvetica Neue', 'Menlo', 'Avenir Next', 'Comic Sans MS', 'Papyrus', 'Noteworthy', 'SF Pro'];
+  const c = document.createElement('canvas').getContext('2d'); const probe = 'mmmmmmmmmmlli1WQ@#';
+  const w = f => { c.font = `40px ${f}`; return c.measureText(probe).width; };
+  const base = { mono: w('monospace'), serif: w('serif') };
+  return names.filter(n => w(`"${n}", monospace`) !== base.mono || w(`"${n}", serif`) !== base.serif);
+}
+async function perms() {
+  const out = {};
+  for (const name of ['geolocation', 'notifications', 'camera', 'microphone', 'clipboard-read', 'push', 'screen-wake-lock']) {
+    try { out[name] = (await navigator.permissions.query({ name })).state; } catch (e) { out[name] = 'n/a'; }
+  }
+  return out;
+}
+async function media() {
+  try { const d = await navigator.mediaDevices.enumerateDevices(); return d.map(x => `${x.kind}:${x.label ? 'label' : ''}:${x.deviceId ? 'id' : ''}`); }
+  catch (e) { return 'err ' + e; }
+}
+window.inventory = async () => {
+  const r = await fetch('/headers').then(r => r.json()).catch(() => null);
+  return JSON.stringify({
+    ua: navigator.userAgent, uaData: navigator.userAgentData ? 'present' : 'absent', platform: navigator.platform, vendor: navigator.vendor,
+    appVersion: navigator.appVersion, webdriver: navigator.webdriver, pdfViewer: navigator.pdfViewerEnabled, plugins: navigator.plugins.length,
+    langs: navigator.languages, lang: navigator.language, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, tzOffset: new Date().getTimezoneOffset(),
+    locale: Intl.DateTimeFormat().resolvedOptions().locale,
+    screen: [screen.width, screen.height, screen.availWidth, screen.availHeight, screen.colorDepth], dpr: devicePixelRatio,
+    inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], screenXY: [screenX, screenY],
+    cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory ?? null, touch: navigator.maxTouchPoints,
+    dnt: navigator.doNotTrack ?? null, gpc: navigator.globalPrivacyControl ?? null, cookieEnabled: navigator.cookieEnabled,
+    canvas: canvas(), webgl: webgl(), audio: await audio(), fonts: fonts(), permissions: await perms(), media: await media(),
+    referrer: document.referrer, location: location.href, storageAccess: typeof document.hasStorageAccess,
+    connection: navigator.connection ? 'present' : 'absent', battery: typeof navigator.getBattery,
+    matchMedia: { dark: matchMedia('(prefers-color-scheme: dark)').matches, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      contrast: matchMedia('(prefers-contrast: more)').matches, hover: matchMedia('(hover: hover)').matches, pointer: matchMedia('(pointer: fine)').matches,
+      p3: matchMedia('(color-gamut: p3)').matches, hdr: matchMedia('(dynamic-range: high)').matches },
+    serverSaw: r,
+  });
+};
+// ?report=1: send the readout to echo.py (GET /reports lists them), for measuring Safari itself:
+// open http://localhost:8766/privacy.html?report=1 in a Safari window and a Private one.
+if (new URLSearchParams(location.search).has('report'))
+  addEventListener('load', async () => fetch('/report', { method: 'POST', body: await window.inventory() }));
+</script>

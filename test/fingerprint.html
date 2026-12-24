@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>fp</title><script>
+window.fp = async () => {
+  const c = document.createElement('canvas'); c.width = 60; c.height = 30;
+  const g = c.getContext('2d'); g.fillStyle = 'rgb(10,20,30)'; g.fillRect(0, 0, 60, 30);
+  const d = g.getImageData(0, 0, 60, 30).data; let off = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] !== 10 || d[i+1] !== 20 || d[i+2] !== 30 || d[i+3] !== 255) off++;
+  g.font = '14px Helvetica'; g.fillStyle = '#f60'; g.fillText('Toque fp ✓', 2, 20);
+  const url = c.toDataURL(); let h = 0; for (const ch of url) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  let audio = null;
+  try { const ac = new OfflineAudioContext(1, 4410, 44100); const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 1000;
+    const comp = ac.createDynamicsCompressor(); o.connect(comp); comp.connect(ac.destination); o.start(0);
+    const buf = await ac.startRendering(); const ch = buf.getChannelData(0); let s = 0; for (let i = 0; i < ch.length; i++) s += Math.abs(ch[i]); audio = s.toFixed(9); } catch (e) { audio = 'err ' + e; }
+  return JSON.stringify({ canvasPixelsOff: off, canvasHash: h, audio, screen: [screen.width, screen.height, screen.availWidth, screen.availHeight, devicePixelRatio].join('x'),
+    cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory ?? null, langs: navigator.languages.join(','), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+};
+</script>

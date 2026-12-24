@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Human test</title>
+<style>
+  body { font: 15px -apple-system, sans-serif; margin: 30px; }
+  #near { position: absolute; left: 40px; top: 120px; width: 160px; height: 60px; }
+  #far { position: absolute; left: 700px; top: 520px; width: 120px; height: 44px; }
+  #box { position: absolute; left: 300px; top: 120px; width: 300px; }
+  #low { position: absolute; left: 60px; top: 2400px; width: 140px; height: 40px; }
+  #tall { height: 4000px; }
+</style>
+</head>
+<body>
+<!-- A fixture for scripts/drive-check.sh: records what a page sees of `--human`. -->
+<h1>Human test</h1>
+<button id="near">Near button</button>
+<button id="far">Far button</button>
+<input id="box" placeholder="type here">
+<button id="low">Low button</button>
+<div id="tall"></div>
+<script>
+  const log = window.__log = { moves: [], downs: [], ups: [], clicks: [], keys: [], scrolls: 0 };
+  addEventListener('mousemove', (e) => log.moves.push([Math.round(e.timeStamp), e.clientX, e.clientY, e.isTrusted, e.buttons]));
+  addEventListener('mousedown', (e) => log.downs.push([e.timeStamp, e.clientX, e.clientY, e.target.id, e.isTrusted]));
+  addEventListener('mouseup', (e) => log.ups.push([e.timeStamp, e.clientX, e.clientY, e.target.id]));
+  addEventListener('click', (e) => {
+    const b = e.target.getBoundingClientRect();
+    log.clicks.push({ id: e.target.id, trusted: e.isTrusted, dx: e.clientX - (b.left + b.width / 2), dy: e.clientY - (b.top + b.height / 2),
+                      inside: e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom, detail: e.detail });
+  });
+  addEventListener('keydown', (e) => log.keys.push(['down', e.key, e.code, e.shiftKey, e.timeStamp, e.isTrusted]));
+  addEventListener('keyup', (e) => log.keys.push(['up', e.key, e.code, e.shiftKey, e.timeStamp]));
+  addEventListener('scroll', () => { log.scrolls++; }, { passive: true });
+  // Summaries for the check script.
+  window.__summary = () => {
+    const d = log.downs.at(-1), u = log.ups.at(-1), c = log.clicks.at(-1);
+    const before = log.moves.filter((m) => d && m[0] <= d[0]);
+    let jump = 0;
+    for (let i = 1; i < before.length; i++) jump = Math.max(jump, Math.hypot(before[i][1] - before[i - 1][1], before[i][2] - before[i - 1][2]));
+    return { click: c && c.id, trusted: c && c.trusted, inside: c && c.inside, centre: c && Math.abs(c.dx) < 0.5 && Math.abs(c.dy) < 0.5,
+             held: d && u ? Math.round(u[0] - d[0]) : -1, moves: before.length, jump: Math.round(jump),
+             // buttons comes from the Mac's real mouse (WebKit asks AppKit), so a button the user holds
+             // elsewhere shows up here: only isTrusted is ours to check.
+             movesTrusted: before.every((m) => m[3]), buttonsUp: before.every((m) => m[4] === 0) };
+  };
+  window.__keys = () => {
+    const downs = log.keys.filter((k) => k[0] === 'down' && k[1] !== 'Shift');
+    const gaps = downs.slice(1).map((k, i) => Math.round(k[4] - downs[i][4]));
+    return { codes: downs.map((k) => k[2]).join(' '), shifts: log.keys.filter((k) => k[1] === 'Shift').map((k) => k[0]).join(' '),
+             even: new Set(gaps.map((g) => Math.round(g / 5))).size <= 2, trusted: downs.every((k) => k[5]) };
+  };
+</script>
+</body>
+</html>

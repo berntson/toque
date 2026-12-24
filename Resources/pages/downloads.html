@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Downloads</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look></head>
+<body>
+<main class="page">
+  <header class="top"><span class="meta" id="count"></span></header>
+  <div id="nav"></div>
+  <div id="list"></div>
+</main>
+<script src="common.js"></script>
+<script>
+  $('#nav').innerHTML = nav('downloads');
+  const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+  let timer;
+  async function draw() {
+    const [rows, status] = await Promise.all([call('downloads'), call('status')]);
+    const running = new Map((status.downloads || []).map((d) => [d.id, d]));
+    $('#count').textContent = rows.length + ' files';
+    if (!rows.length) { $('#list').innerHTML = '<div class="empty">No downloads</div>'; return; }
+    $('#list').innerHTML = `<section class="card">${rows.map((r) => {
+      const run = running.get(r.id);
+      const name = (r.path || r.url).split('/').pop();
+      const state = run ? Math.round(run.fraction * 100) + '%' : r.state === 'done' ? size(r.bytes) : r.state;
+      return `<div class="row"><div class="when">${ago(r.started_at)}</div>
+        <div class="main"><div class="title">${esc(name)}</div><div class="sub">${esc(r.url)}</div></div>
+        <span class="tag">${esc(state)}</span>
+        ${run ? `<button class="link" data-stop="${r.id}">Stop</button>` : ''}
+        ${r.path && r.state === 'done' ? `<button class="link" data-reveal="${esc(r.path)}">Show in Finder</button>` : ''}</div>`;
+    }).join('')}</section>`;
+    clearTimeout(timer);
+    if (running.size) timer = setTimeout(draw, 700);
+  }
+  $('#list').addEventListener('click', (e) => {
+    if (e.target.dataset.reveal) call('reveal', [e.target.dataset.reveal]);
+    if (e.target.dataset.stop) call('downloads cancel', [e.target.dataset.stop]).then(draw);
+  });
+  window.onBrowserChanged = (t) => { if (t.includes('downloads')) draw(); };
+  draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sign-in sent as a GET</title>
+<!-- A sign-in (hopper#2213): a form with no method, so the browser's own sending of it is
+     a GET that puts every field, the password too, in the page's address. A person never sees
+     that, because the page signs in from its button's click. The mode after # says what the page
+     handles: click-prevents (the click signs in and stops the browser), click-only (the click signs
+     in but lets the browser send the form too), submit-handler (the form's submit signs in, the usual
+     way), bare (nothing handles anything). All made up. -->
+<form id="f">
+  <p><label>Email <input type="email" name="email" id="email" autocomplete="username"></label></p>
+  <p><label>Password <input type="password" name="password" id="password" autocomplete="current-password"></label></p>
+  <button type="submit" id="go">Sign In</button>
+</form>
+<p id="out"></p>
+<script>
+  const mode = location.hash.slice(1) || 'landed';
+  const out = document.getElementById('out');
+  // The browser sent the form itself: the fields are in the address.
+  if (location.search.includes('password=')) out.textContent = 'LEAKED';
+  // Record what happened, then empty the password field so the page can be read again.
+  const finish = (what) => {
+    out.textContent = (out.textContent + ' ' + what).trim();
+    setTimeout(() => { document.getElementById('password').value = ''; }, 50);
+  };
+  const go = document.getElementById('go');
+  if (mode === 'click-prevents') go.addEventListener('click', (e) => { e.preventDefault(); finish('clicked'); });
+  if (mode === 'click-only') go.addEventListener('click', () => finish('clicked'));
+  if (mode === 'submit-handler') document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); finish('submitted'); });
+</script>

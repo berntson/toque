@@ -1,0 +1,86 @@
+#!/bin/zsh
+# Signing in, end to end, with a password manager of made-up logins (test/BoltOns): builds a copy of
+# the core with it (two minutes the first time) and drives that in a scratch instance on two local https sites.
+# A password goes only into the page it was approved for, even when that page is on its way elsewhere.
+set -uo pipefail
+cd "${0:A:h}/.."
+TMP="$(mktemp -d /tmp/toque-login.XXXXXX)"
+export TOQUE_HOME="$TMP/home" TOQUE_SETTINGS_DIR="$TMP/settings"
+unset TOQUE_APP
+# One place for the copy, so a second run rebuilds only what changed.
+C="$HOME/Library/Caches/ToqueBuild-login"
+mkdir -p "$C/src" "$TMP/www" "$TOQUE_HOME" "$TOQUE_SETTINGS_DIR"
+S=
+cleanup() {
+  "$C/src/bin/toque" quit >/dev/null 2>&1
+  [[ -n $S ]] && kill $S 2>/dev/null
+  store=$(python3 -c 'import hashlib, sys, uuid; b = bytearray(hashlib.sha256(("scratch:" + sys.argv[1]).encode()).digest()[:16]); b[6] = (b[6] & 0x0F) | 0x50; b[8] = (b[8] & 0x3F) | 0x80; print(uuid.UUID(bytes=bytes(b)))' "$TOQUE_HOME")
+  rm -rf "$HOME/Library/WebKit/net.berntson.agent-browser/WebsiteDataStore/$store" "$TMP"
+}
+trap cleanup EXIT
+git ls-files --cached --others --exclude-standard -- . ':!BoltOns' | while IFS= read -r f; do [[ -f $f ]] && print -r -- "$f"; done > "$TMP/files"
+rm -rf "$C/new"; mkdir -p "$C/new"; tar cf - -T "$TMP/files" | tar xf - -C "$C/new"; mv "$C/new/test/BoltOns" "$C/new/BoltOns"
+rsync -a --checksum --delete --exclude /build-mac.noindex --exclude /bin "$C/new/" "$C/src/"; rm -rf "$C/new"
+( cd "$C/src" && TOQUE_BUILD_DIR="$C/build" scripts/build.sh >/dev/null ) || { echo "FAIL  the build"; exit 1; }
+T() { "$C/src/bin/toque" "$@" 2>&1; }
+fails=0
+check() { if [[ "$2" == *"$3"* ]]; then echo "ok    $1"; else echo "FAIL  $1: wanted '$3', got '$2'"; fails=$((fails + 1)); fi; }
+
+cp test/login.html test/login-kinds.html "$TMP/www/"
+P=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -keyout "$TMP/key.pem" -out "$TMP/cert.pem" 2>/dev/null
+python3 -c '
+import http.server, ssl, sys, time
+class H(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a): super().__init__(*a, directory=sys.argv[3])
+    def do_GET(self):
+        if self.path != "/slow": return super().do_GET()
+        time.sleep(6); self.send_response(204); self.end_headers()   # no page: the old one stays
+s = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[4])), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(sys.argv[1], sys.argv[2])
+s.socket = c.wrap_socket(s.socket, server_side=True); s.serve_forever()
+' "$TMP/cert.pem" "$TMP/key.pem" "$TMP/www" "$P" 2>/dev/null & S=$!
+HASH=$(openssl x509 -in "$TMP/cert.pem" -outform der | shasum -a 256 | cut -d' ' -f1)
+settings() { python3 -c 'import json,sys; json.dump({"security.chosenCertificates":[f"{h}:{sys.argv[2]} {sys.argv[3]}" for h in ("localhost","127.0.0.1")], "logins.fillOnLoad": sys.argv[4] == "on", "logins.autoSignIn": ["localhost"] if sys.argv[4] == "auto" else []}, open(sys.argv[1],"w"))' "$TOQUE_SETTINGS_DIR/settings.json" "$P" "$HASH" "$1"; }
+settings off
+A="https://localhost:$P/login.html" B="https://127.0.0.1:$P"
+
+T open "$A" >/dev/null
+check "signs in" "$(T signin)" "ada"
+check "the page got its own password" "$(T text)" "got made-up-ada sent"
+check "eval refuses once the page shows the password" "$(T eval 1)" "a password is filled in"
+check "snapshot masks it" "$(T snapshot | grep -c made-up)" "0"
+
+# The page is leaving for the other site, which has not answered: the address is already the other
+# site's, the page is still this one.
+T open "$A?away=$B/slow" >/dev/null & W=$!
+sleep 1.5
+check "a page on its way elsewhere gets nothing" "$(T signin)" "the page changed; nothing filled"
+wait $W
+check "no password reached it" "$(T text)" "nothing"
+
+T open "$A?frame=$B/login.html" >/dev/null
+check "another site's frame gets nothing" "$(T signin)" "no login form found"
+check "nor is anything typed there" "$(T text --frame 1)" "nothing"
+
+T open "$A?new" >/dev/null
+check "a new password fills" "$(T password new eve)" "eve"
+check "the page got it" "$(T text)" "got made-up-new"
+
+T open "https://localhost:$P/login-kinds.html?formless" >/dev/null
+check "no form: presses the button after the fields" "$(T signin ada)" "signed in as ada"
+check "and not the page's first" "$(T text)" "sign in pressed"
+
+# Sites that sign in by themselves: only a sign-in form is ever sent.
+T quit >/dev/null; sleep 1; settings auto
+K="https://localhost:$P/login-kinds.html"
+T open "$K?delete" >/dev/null; D=$(T where --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])'); T new "$K?invite" >/dev/null; sleep 2
+check "automatic: a password that confirms deleting is left" "$(T text --tab "$D")" "untouched"
+check "automatic: an invitation is left" "$(T text)" "untouched"
+T new "$A" >/dev/null; sleep 2
+check "automatic: a sign-in is sent" "$(T text)" "got made-up-ada sent"
+
+T quit >/dev/null; sleep 1; settings on
+T open "$B/login.html" >/dev/null; sleep 1.5
+check "fills as the page loads, and does not send" "$(T text | tail -1)" "got made-up-bob"
+(( fails == 0 )) && echo "login-check: all passed" || { echo "login-check: $fails failed"; exit 1; }

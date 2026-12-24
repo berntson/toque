@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sign-in link</title>
+<!-- Like one real site (hopper#2027): the page is one form with no submit button; its "Log In" is a
+     script link that sets the login action before posting. Posting the bare form signs nobody in. -->
+<form id="page" method="get" action="#">
+  <input type="hidden" name="ACTION" id="action" value="">
+  <a href="#" id="header" onclick="return false">Log In</a>
+  <p><label>User ID <input type="text" name="USERID" id="user"></label></p>
+  <p><label>Password <input type="password" name="PASSWORD" id="pass"></label></p>
+  <a id="login" class="btn">
+    Log In
+  </a>
+  <a href="#" id="other" onclick="return false">Log in using another service</a>
+</form>
+<p id="out"></p>
+<script>
+  const form = document.getElementById('page');
+  document.getElementById('login').addEventListener('click', () => {
+    document.getElementById('action').value = 'login';
+    document.getElementById('out').textContent = 'login-link';
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!document.getElementById('action').value) document.getElementById('out').textContent = 'bare-form';
+  });
+</script>

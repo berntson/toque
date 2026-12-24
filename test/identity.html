@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Identity number test</title>
+<style>body { font: 15px -apple-system, sans-serif; margin: 40px; } label { display: block; margin: 10px 0; } .split input { width: 4em; }</style>
+</head>
+<body>
+<!-- A fixture for identity-number fills (hopper#2087): fields that ask for an SSN in the ways sign-up
+     forms do, beside ones that must not be taken for one. Made-up values only. -->
+<form id="signup" onsubmit="event.preventDefault()">
+  <label>First name <input id="first" name="first"></label>
+  <label>Social Security Number <input id="ssn" name="ssn" maxlength="11" placeholder="###-##-####"></label>
+  <label>Confirm SSN <input id="ssn2" name="confirmSsn" maxlength="11" placeholder="###-##-####"></label>
+  <label>Taxpayer ID (TIN) <input id="tin" name="taxId" inputmode="numeric" maxlength="9"></label>
+  <fieldset class="split"><legend>Child's Social Security number</legend>
+    <input id="a" maxlength="3" aria-label="SSN first 3"> <input id="b" maxlength="2" aria-label="SSN middle 2"> <input id="c" maxlength="4" aria-label="SSN last 4">
+  </fieldset>
+</form>
+<form id="login" onsubmit="event.preventDefault()">
+  <label>Email <input id="email" type="email" name="email"></label>
+  <label>SSN (hidden) <input id="ssnpw" type="password" name="ssn_masked"></label>
+  <label>Password <input id="pw" type="password" name="password"></label>
+</form>
+</body>
+</html>

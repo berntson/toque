@@ -1,0 +1,77 @@
+/* Shared look for the browser's own pages (browser://…). Light and dark follow the Mac.
+   Colours and metrics come from look.css (the theme's --bg…--hover and the style's --style-*);
+   the values after each comma are only for a page opened without it. */
+:root {
+  --bg: #f6f5f2; --bg2: #ecf0f5; --panel: rgba(255,255,255,.78); --ink: #1d232b; --soft: #66707c;
+  --line: rgba(20,30,45,.09); --accent: #3b6fd8; --danger: #c4413a; --hover: rgba(59,111,216,.08);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181d; --bg2: #1b2130; --panel: rgba(255,255,255,.05); --ink: #e8ebf0; --soft: #9099a6;
+    --line: rgba(255,255,255,.08); --accent: #7aa2ff; --danger: #ef7b74; --hover: rgba(122,162,255,.10);
+  }
+}
+* { box-sizing: border-box; }
+html { background: linear-gradient(160deg, var(--bg), var(--bg2)) fixed; min-height: 100%; }
+body {
+  margin: 0; color: var(--ink); font-size: var(--style-text, 14px); line-height: var(--style-leading, 1.45);
+  font-family: var(--style-font-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+main.page { width: min(860px, calc(100% - 32px)); margin: 40px auto 80px; }
+header.top { display: flex; align-items: center; gap: calc(var(--style-space, 4px) * 4); margin-bottom: calc(var(--style-space, 4px) * 4); }
+header.top .meta { color: var(--soft); font-size: var(--style-text-sm, 12px); }
+header.top .spacer { flex: 1; }
+nav.pages { display: flex; gap: 4px; margin-bottom: 26px; flex-wrap: wrap; }
+nav.pages a { color: var(--soft); text-decoration: none; padding: 5px 11px; border-radius: var(--style-radius-m, 7px); font-size: var(--style-text, 13px); }
+nav.pages a:hover { background: var(--hover); color: var(--ink); }
+nav.pages a.here { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+input[type=search], input[type=text], select {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--style-radius-control, 8px);
+  min-height: var(--style-control-h, 30px); padding: 0 11px; outline: none;
+}
+input[type=search]:focus, input[type=text]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+input.wide { width: 100%; }
+button {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--style-radius-control, 8px);
+  padding: 5px 12px; cursor: default;
+}
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); color: var(--theme-accent-text, white); border-color: transparent; }
+button.danger { color: var(--danger); }
+button.link { background: none; border: none; color: var(--soft); padding: 2px 6px; }
+button.link:hover { color: var(--danger); }
+section.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--style-radius-l, 12px); padding: 6px 0; margin-bottom: calc(var(--style-space, 4px) * 5); }
+/* Section labels are sentence case, whatever the style's label case (INTERFACE T4). */
+section.card > h2, .label { font-size: var(--style-label-size, 12px); font-weight: var(--style-label-weight, 600); text-transform: none; letter-spacing: 0; color: var(--soft); margin: 10px 18px 6px; font-family: var(--style-font-ui, inherit); }
+.row { display: flex; align-items: center; gap: calc(var(--style-space, 4px) * 3); padding: 6px 18px; min-height: calc(var(--style-row-h, 28px) + 12px); }
+.row + .row { border-top: 1px solid var(--line); }
+.row:hover { background: var(--hover); }
+.row .main { flex: 1; min-width: 0; }
+.row .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .title a { color: var(--ink); text-decoration: none; }
+.row .title a:hover { text-decoration: underline; }
+.row .sub { color: var(--soft); font-size: var(--style-text-sm, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .when { color: var(--soft); font-size: var(--style-text-sm, 12px); font-variant-numeric: var(--style-nums, tabular-nums); width: 64px; flex: none; }
+.row .tag { font-size: 11px; color: var(--soft); border: 1px solid var(--line); border-radius: var(--style-radius-s, 4px); padding: 1px 6px; }
+.row .actions { opacity: 0; transition: opacity .1s; }
+.row:hover .actions { opacity: 1; }
+.empty { color: var(--soft); padding: 18px; text-align: center; }
+.toolbar { display: flex; gap: 10px; margin-bottom: 18px; align-items: center; }
+.toolbar input[type=search] { flex: 1; }
+.favicon { width: 18px; height: 18px; border-radius: var(--style-radius-s, 4px); flex: none; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--theme-accent-text, white); }
+code { font: var(--style-text-sm, 12px) var(--style-font-mono, ui-monospace, monospace); }
+.mono { font: var(--style-text-sm, 12px)/1.5 var(--style-font-mono, ui-monospace, monospace); }
+
+/* Keyboard focus is always visible (INTERFACE A5). */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible { outline: none; }
+.row:focus-within .actions { opacity: 1; }
+/* A short message in place of an alert (INTERFACE K9): see say() in common.js. */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--style-radius-l, 12px);
+  padding: 8px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); backdrop-filter: blur(20px); z-index: 10; }
+.toast.problem { color: var(--danger); }
+.toast details { color: var(--soft); font-size: var(--style-text-sm, 12px); margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

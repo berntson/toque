@@ -1,0 +1,14 @@
+<!doctype html><title>Login</title>
+<!-- For scripts/login-check.sh. ?away=URL leaves for URL (slow) as soon as it opens; ?frame=URL holds
+     the form of another site in place of its own; ?new is a sign-up. #out says what reached the page. -->
+<form id="f"><input name="email" autocomplete="username"><input id="p" name="password" type="password"><button>Sign in</button></form>
+<p id="out">nothing</p>
+<script>
+  const q = new URLSearchParams(location.search), out = document.getElementById('out'), p = document.getElementById('p');
+  if (q.has('new')) p.autocomplete = 'new-password';
+  if (q.get('frame')) document.getElementById('f').outerHTML = `<iframe src="${q.get('frame')}"></iframe>`;
+  addEventListener('input', () => { out.textContent = 'got ' + p.value; });
+  // A "Show password" box: the password as plain text on the page's own say.
+  addEventListener('submit', (e) => { e.preventDefault(); out.textContent += ' sent'; p.type = 'text'; });
+  if (q.get('away')) setTimeout(() => { location.href = q.get('away'); }, 300);
+</script>

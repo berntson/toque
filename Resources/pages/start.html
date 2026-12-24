@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start</title>
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look>
+<style>
+  /* Three looks (start.style): clock, blank, links; two backgrounds (start.background): plain, sky. */
+  /* The background is a layer of its own at start.opacity, over the window's frosted desktop. */
+  html { height: 100%; background: transparent; }
+  html::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg); opacity: var(--start-opacity, 1); }
+  body { min-height: 100%; display: grid; place-items: center; }
+  main { display: none; }
+  body.clock main.clock, body.links main.links { display: block; }
+
+  html.sky::before { background: var(--sky-bg); background-size: 220% 220%; animation: drift 90s ease-in-out infinite alternate; }
+  html.sky body { color: var(--sky-ink); }
+  @keyframes drift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+  @media (prefers-reduced-motion: reduce) { html.sky::before { animation: none; } }
+
+  main.clock { text-align: center; padding-bottom: 12vh; width: min(760px, calc(100% - 48px)); }
+  .clock .time { font: 200 96px/1 var(--style-font-display, "SF Pro Display", -apple-system, sans-serif); letter-spacing: -3px; font-variant-numeric: tabular-nums; }
+  .clock .date { margin-top: 10px; font-size: 17px; color: var(--soft); letter-spacing: .2px; }
+  html.sky .clock .date, html.sky .clock .line { color: inherit; opacity: .78; }
+  .clock .line { margin-top: 34px; font-size: 19px; color: var(--soft); }
+  .clock .line.quote { font-family: "New York", ui-serif, Georgia, serif; font-style: italic; font-size: 20px; line-height: 1.5; }
+  .clock .line cite { display: block; margin-top: 8px; font: var(--style-text-sm, 13px) var(--style-font-ui, -apple-system, sans-serif); font-style: normal; letter-spacing: .3px; opacity: .8; }
+
+  html.links-look:not(.sky)::before {
+    background:
+      radial-gradient(1200px 600px at 15% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+      radial-gradient(900px 500px at 110% 110%, color-mix(in srgb, var(--theme-orange, #d8875b) 12%, transparent), transparent 60%),
+      linear-gradient(160deg, var(--bg), var(--bg2));
+  }
+  main.links { width: min(700px, calc(100% - 32px)); text-align: center; padding: 8vh 0 6vh; }
+  .links .time { font: 600 72px/1 var(--style-font-display, "SF Pro Display", -apple-system, sans-serif); letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .links .greet { color: var(--soft); font-size: 17px; margin: 10px 0 32px; }
+  form { position: relative; }
+  #q {
+    width: 100%; height: 54px; padding: 0 22px 0 50px; font-size: 17px; border-radius: var(--style-radius-l, 16px);
+    box-shadow: 0 10px 30px rgba(0,0,0,.06);
+  }
+  form svg { position: absolute; left: 18px; top: 17px; width: 20px; height: 20px; stroke: var(--soft); stroke-width: var(--style-icon-stroke, 1.75); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; margin-top: 34px; }
+  .tiles a {
+    display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 18px 8px 13px; border-radius: var(--style-radius-l, 16px);
+    text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .tiles a:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.08); }
+  @media (prefers-reduced-motion: reduce) { .tiles a:hover { transform: none; } }
+  .tiles .mark { width: 42px; height: 42px; border-radius: var(--style-radius-m, 12px); display: grid; place-items: center; font-weight: 700; font-size: 18px; color: var(--theme-accent-text, white); }
+  .tiles span { font-size: var(--style-text, 13px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+  .recent { margin-top: 30px; text-align: left; }
+  .recent h2 { margin: 0 0 8px 4px; }
+</style>
+</head>
+<body>
+<main class="clock">
+  <div class="time" id="clockTime"></div>
+  <div class="date" id="clockDate"></div>
+  <div class="line" id="clockLine"></div>
+</main>
+<main class="links">
+  <div class="time" id="time"></div>
+  <div class="greet" id="greet"></div>
+  <form id="f" autocomplete="off">
+    <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+    <input id="q" type="text" placeholder="Search or enter address" aria-label="Search or enter address">
+  </form>
+  <nav class="tiles" id="tiles"></nav>
+  <section class="recent card" id="recent" hidden><h2>Recently visited</h2><div id="recentRows"></div></section>
+</main>
+<script src="common.js"></script>
+<script>
+  let settings = {};
+  let preview = {};
+  const pick = (key) => (key in preview ? preview[key] : settings[key]);
+  // Chosen once per page, so the line stays put while the clock ticks.
+  const seed = Math.random();
+  const choose = (list) => list[Math.floor(seed * list.length)];
+
+  // Short quotations, all from works long in the public domain.
+  const quotes = [
+    ['Philosophy begins in wonder.', 'Plato, Theaetetus'],
+    ['The unexamined life is not worth living.', 'Socrates, in Plato’s Apology'],
+    ['Be a philosopher; but, amidst all your philosophy, be still a man.', 'David Hume'],
+    ['All things excellent are as difficult as they are rare.', 'Spinoza, Ethics'],
+    ['The heart has its reasons which reason knows nothing of.', 'Pascal, Pensées'],
+    ['Do not block the way of inquiry.', 'C. S. Peirce'],
+    ['Have courage to use your own understanding.', 'Kant, What Is Enlightenment?'],
+    ['Que sais-je?', 'Montaigne'],
+    ['It is better to be Socrates dissatisfied than a fool satisfied.', 'J. S. Mill, Utilitarianism'],
+    ['The limits of my language mean the limits of my world.', 'Wittgenstein, Tractatus'],
+    ['Whereof one cannot speak, thereof one must be silent.', 'Wittgenstein, Tractatus'],
+    ['Nothing is at last sacred but the integrity of your own mind.', 'Emerson, Self-Reliance'],
+    ['A foolish consistency is the hobgoblin of little minds.', 'Emerson, Self-Reliance'],
+    ['Our life is frittered away by detail. Simplify, simplify.', 'Thoreau, Walden'],
+    ['Rather than love, than money, than fame, give me truth.', 'Thoreau, Walden'],
+    ['I contain multitudes.', 'Walt Whitman, Song of Myself'],
+    ['Tell all the truth but tell it slant.', 'Emily Dickinson'],
+    ['“Hope” is the thing with feathers.', 'Emily Dickinson'],
+    ['There is nothing either good or bad, but thinking makes it so.', 'Shakespeare, Hamlet'],
+    ['The readiness is all.', 'Shakespeare, Hamlet'],
+    ['Well done is better than well said.', 'Benjamin Franklin'],
+    ['Lost time is never found again.', 'Benjamin Franklin'],
+    ['It is a capital mistake to theorize before one has data.', 'Arthur Conan Doyle'],
+  ];
+
+  // %n becomes ", NAME" when start.name is set.
+  function greeting(d) {
+    const h = d.getHours(), day = d.getDay();
+    const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night';
+    const options = {
+      morning: ['Good morning%n', 'Morning%n', 'Hello%n'],
+      afternoon: ['Good afternoon%n', 'Hello%n', 'Hi%n'],
+      evening: ['Good evening%n', 'Evening%n', 'Hello%n'],
+      night: ['Working late%n?', 'Hello, night owl', 'Still up%n?'],
+    }[part];
+    if (day === 5 && part !== 'night') options.push('Happy Friday%n');
+    if ((day === 0 || day === 6) && part !== 'night') options.push('Happy ' + d.toLocaleDateString([], { weekday: 'long' }) + '%n');
+    if (day === 1 && part === 'morning') options.push('A new week%n');
+    const name = (settings['start.name'] || '').trim();
+    return choose(options).replace('%n', name ? ', ' + name : '');
+  }
+
+  function line(d) {
+    const kind = pick('start.text');
+    if (kind === 'none') return '';
+    if (kind === 'quote') { const [q, who] = choose(quotes); return `${esc(q)}<cite>${esc(who)}</cite>`; }
+    const mine = settings['start.lines'] || [];
+    if (kind === 'lines' && mine.length) return esc(choose(mine));
+    return esc(greeting(d));
+  }
+
+  // The sky by time of day; dark mode keeps it dim.
+  function sky(h) {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const period = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
+    const light = {
+      dawn: ['#f6d6c3', '#e7d3ea', '#c8d7ef', '#3a3346'],
+      day: ['#d6e6f7', '#eaf1f8', '#f5efe4', '#24303d'],
+      dusk: ['#f1cfae', '#d6b4cc', '#98a3d4', '#2f2840'],
+      night: ['#151b33', '#222a4a', '#3a3460', '#e6e8f2'],
+    };
+    const dim = {
+      dawn: ['#2b2333', '#3a2e44', '#1d2337', '#e6e2ee'],
+      day: ['#142031', '#1b2b40', '#18222f', '#e4eaf2'],
+      dusk: ['#2a1d2c', '#38253a', '#1b1d34', '#ece2ea'],
+      night: ['#0d1120', '#161c33', '#221f3d', '#dfe2f0'],
+    };
+    const [a, b, c, ink] = (dark ? dim : light)[period];
+    return { bg: `linear-gradient(160deg, ${a}, ${b} 50%, ${c})`, ink };
+  }
+
+  function render() {
+    const style = pick('start.style') || 'clock';
+    const bg = pick('start.background') || 'plain';
+    document.body.className = style;
+    const root = document.documentElement;
+    root.classList.toggle('links-look', style === 'links');
+    root.classList.toggle('sky', bg === 'sky');
+    const opacity = Number(pick('start.opacity') ?? 100);
+    root.style.setProperty('--start-opacity', Number.isFinite(opacity) ? Math.min(100, Math.max(0, opacity)) / 100 : 1);
+    if (bg === 'sky') {
+      const s = sky(new Date().getHours());
+      root.style.setProperty('--sky-bg', s.bg);
+      root.style.setProperty('--sky-ink', s.ink);
+    }
+    tick();
+    const el = $('#clockLine');
+    el.classList.toggle('quote', pick('start.text') === 'quote');
+    el.innerHTML = line(new Date());
+    if (style === 'links') drawLinks();
+  }
+
+  function tick() {
+    const d = new Date(), h = d.getHours();
+    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const date = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    $('#clockTime').textContent = time;
+    $('#clockDate').textContent = date;
+    $('#time').textContent = time;
+    const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    $('#greet').textContent = part + ' · ' + date;
+  }
+
+  $('#f').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#q').value.trim(); if (v) call('open', [v]); });
+
+  async function drawLinks() {
+    let marks = [];
+    try { marks = await call('bookmarks', [], { folder: 'Bar' }); } catch {}
+    if (!marks.length) { try { marks = (await call('bookmarks')).slice(0, 10); } catch {} }
+    // Tiles are bookmarks only (the Bar folder, else the latest): no built-in sites.
+    $('#tiles').innerHTML = marks.slice(0, 10).map((m) => {
+      const url = m.url, title = m.title || hostOf(m.url);
+      return `<a href="${link(url)}">${badge(url).replace('favicon', 'mark')}<span>${esc(title)}</span></a>`;
+    }).join('');
+    try {
+      const seen = new Set(), rows = [];
+      for (const v of await call('history', [], { limit: '60' }, ['mine'])) {
+        const h = hostOf(v.url);
+        if (seen.has(h)) continue;
+        seen.add(h); rows.push(v);
+        if (rows.length === 5) break;
+      }
+      $('#recent').hidden = !rows.length;
+      $('#recentRows').innerHTML = rows.map((v) => `<div class="row">${badge(v.url)}<div class="main"><div class="title"><a href="${link(v.url)}">${esc(v.title || v.url)}</a></div><div class="sub">${esc(hostOf(v.url))}</div></div><div class="when">${ago(v.at)}</div></div>`).join('');
+    } catch {}
+  }
+
+  async function load() {
+    try { settings = await call('settings'); } catch {}
+    preview = {};
+    render();
+  }
+
+  /** The palette shows a choice here while it is being made (key null: back to the settings). */
+  window.toquePreview = (key, value) => {
+    if (key == null) preview = {}; else preview[key] = value;
+    render();
+  };
+  window.onBrowserChanged = (topics) => {
+    if (topics.includes('settings')) load();
+    else if (pick('start.style') === 'links' && (topics.includes('bookmarks') || topics.includes('history'))) drawLinks();
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  setInterval(tick, 10000);
+  // The sky moves on with the hour.
+  setInterval(() => { if (pick('start.background') === 'sky') render(); }, 15 * 60 * 1000);
+  load();
+</script>
+</body>
+</html>

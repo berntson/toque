@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bookmarks</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look>
+<style>
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 18px; }
+  .chip { font: inherit; font-size: var(--style-text-sm, 12px); color: var(--soft); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; cursor: pointer; }
+  .chip:hover { background: var(--hover); }
+  .chip.on { color: var(--accent); border-color: var(--accent); }
+  .chip .n { opacity: .6; margin-left: 4px; }
+  .row .note { color: var(--soft); font-size: var(--style-text-sm, 12px); margin-top: 3px; white-space: normal; }
+  .row .tagline { font-size: 12px; color: var(--accent); margin-top: 2px; }
+  .row .score { font-size: 11px; color: var(--soft); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="top"><span class="meta" id="count"></span><span class="spacer"></span>
+    <button id="import">Import from Chrome…</button></header>
+  <div id="nav"></div>
+  <div class="toolbar"><input type="search" id="q" placeholder="Search" aria-label="Search bookmarks" autofocus></div>
+  <div class="tags" id="tags"></div>
+  <div id="list"></div>
+</main>
+<script src="common.js"></script>
+<script>
+  // Bookmarks kept by tags and notes. Search matches words (address, title, tags, note, summary)
+  // and then meaning (`toque bookmarks find`), so a description finds what its words would not.
+  $('#nav').innerHTML = nav('bookmarks');
+  let tag = '', latest = 0;
+
+  function row(r) {
+    const tags = (r.tags || []).map((t) => '#' + t).join(' ');
+    const note = r.note ? `<div class="note">${esc(r.note)}${r.note_by === 'claude' ? ' <span class="tag">Claude</span>' : ''}</div>` : '';
+    return `<div class="row">${badge(r.url)}
+      <div class="main"><div class="title"><a href="${link(r.url)}">${esc(r.title || r.url)}</a></div>
+        <div class="sub">${esc(r.url)}</div>${tags ? `<div class="tagline">${esc(tags)}</div>` : ''}${note}</div>
+      ${r.score != null ? `<span class="score">${Math.round(r.score * 100)}</span>` : ''}
+      ${r.added_by === 'claude' ? '<span class="tag">Claude</span>' : ''}
+      <span class="actions"><button class="link" data-edit="${r.id}" title="Title, tags and note">Edit</button>
+      <button class="link" data-remove="${r.id}" title="Remove" aria-label="Remove">×</button></span>
+    </div>`;
+  }
+
+  async function draw() {
+    const q = $('#q').value.trim(), mine = ++latest;   // a slow search never covers a newer one
+    const [rows, tags] = await Promise.all([call('bookmarks', q ? q.split(/\s+/) : [], tag ? { tag } : {}), call('bookmarks tags')]);
+    if (mine !== latest) return;
+    $('#tags').innerHTML = tags.map((t) => `<button class="chip ${t.tag === tag ? 'on' : ''}" data-tag="${esc(t.tag)}">#${esc(t.tag)}<span class="n">${t.count}</span></button>`).join('');
+    $('#count').textContent = rows.length + ' bookmark' + (rows.length === 1 ? '' : 's');
+    let html = '';
+    if (q || tag) {
+      html = rows.length ? `<section class="card">${rows.map(row).join('')}</section>` : '';
+      // A description: what fits it in meaning (the on-device model's pick, or close vectors without it), beyond the word matches.
+      if (q && q.split(/\s+/).length > 1) {
+        const seen = new Set(rows.map((r) => r.id));
+        const near = (await call('bookmarks find', q.split(/\s+/), { limit: '8' })).filter((r) => !seen.has(r.id) && (r.fits ?? r.score >= 0.35));
+        if (near.length) html += `<section class="card"><h2>Close in meaning</h2>${near.map(row).join('')}</section>`;
+      }
+      if (!html) html = '<div class="empty">No matches</div>';
+    } else if (rows.length) {
+      const groups = new Map();
+      for (const r of rows) { const f = r.folder || 'Bookmarks'; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(r); }
+      html = [...groups].map(([folder, rs]) => `<section class="card">${groups.size > 1 ? `<h2>${esc(folder)}</h2>` : ''}${rs.map(row).join('')}</section>`).join('');
+    } else html = '<div class="empty">No bookmarks</div>';
+    if (mine === latest) $('#list').innerHTML = html;
+  }
+
+  $('#tags').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tag]');
+    if (!b) return;
+    tag = tag === b.dataset.tag ? '' : b.dataset.tag;
+    draw();
+  });
+  $('#list').addEventListener('click', async (e) => {
+    const { remove, edit } = e.target.dataset;
+    if (remove) { await call('bookmarks remove', [remove]); draw(); }
+    if (edit) {
+      const r = await call('bookmarks show', [edit]);
+      const title = prompt('Title', r.title);
+      if (title === null) return;
+      const tags = prompt('Tags, separated by commas', (r.tags || []).join(', '));
+      if (tags === null) return;
+      const note = prompt('Note: why keep it, what it is good for', r.note || '');
+      if (note === null) return;
+      const kept = tags.split(',').map((x) => x.trim().toLowerCase().replace(/^#/, '').replace(/\s+/g, '-')).filter(Boolean);
+      const gone = (r.tags || []).filter((t) => !kept.includes(t));
+      if (gone.length) await call('bookmarks tag', [edit, ...gone], {}, ['remove']);
+      await call('bookmarks edit', [edit], { title, note, ...(kept.length ? { tags } : {}) });
+      draw();
+    }
+  });
+  $('#import').addEventListener('click', async () => {
+    try {
+      const preview = await call('bookmarks import', ['chrome']);
+      if (!preview.new) { say('Nothing new in Chrome'); return; }
+      if (!confirm('Import ' + preview.new + ' bookmarks from Chrome?')) return;
+      await call('bookmarks import', ['chrome'], {}, ['apply']);
+      say('Imported ' + preview.new + ' bookmarks');
+      draw();
+    } catch (err) { sayProblem('Couldn’t import from Chrome', err); }
+  });
+  $('#q').addEventListener('input', debounce(draw, 250));
+  window.onBrowserChanged = (t) => { if (t.includes('bookmarks')) draw(); };
+  draw();
+</script>
+</body>
+</html>

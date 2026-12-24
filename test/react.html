@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><title>React</title>
+<style>body { margin: 0; font: 14px sans-serif } header { height: 50px } .cols { display: flex } .cols > div { flex: 1; height: 300px }</style>
+<script type="application/json" id="state">{"courseId": 101, "term": "fall"}</script></head><body>
+<header><nav aria-label="Site"><a href="#one">One</a> <a href="#two">Two</a></nav></header>
+<main><h1>React</h1>
+<h2>First part</h2><p>Words of the first part.</p>
+<h3>Inside it</h3><p>Still the first part.</p>
+<h2>Second part</h2><p>Words of the second part.</p>
+<button id="toggle" onclick="document.getElementById('box').hidden = !document.getElementById('box').hidden">Toggle</button>
+<div id="box" hidden><button>Inner</button></div>
+<button onclick="setTimeout(() => { document.getElementById('late').textContent = 'arrived'; }, 250)">Later</button> <h3 id="late">waiting</h3>
+<button onclick="fetch('/form.html?' + Date.now()).then((r) => r.text()).then(() => setTimeout(() => { document.getElementById('got').textContent = 'fetched'; }, 20))">Fetch</button> <h3 id="got">empty</h3>
+<label>Name <input id="name" value="Ann"></label>
+<label>Password <input id="pw" type="password"></label>
+<div class="cols"><div><h3>Left</h3></div><div><h3>Right</h3></div></div>
+<ul class="items"><li>alpha</li><li>beta</li><li>gamma</li><li>delta</li><li>epsilon</li></ul>
+<table><tr><th>City</th><th>Rain</th></tr><tr><td>Oslo</td><td>763</td></tr></table>
+</main><script>window.uniqueMarker = 'needle-4417'; if (location.search === '?pw') document.getElementById('pw').setAttribute('value', 'made-up-' + 'word');</script></body></html>

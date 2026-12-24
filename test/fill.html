@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fill test</title>
+<style>body { font: 15px -apple-system, sans-serif; margin: 40px; } label, fieldset { display: block; margin: 10px 0; }</style>
+</head>
+<body>
+<!-- A fixture for `toque fill`: the ways forms name their fields. Made-up values only. -->
+<form id="f">
+  <label for="first">First name *</label><input id="first" name="first_name" required>
+  <label>Last name: <input name="last_name" required></label>
+  <input type="email" name="email" placeholder="Email address" required>
+  <input aria-label="Phone number" type="tel" name="tel">
+  <table><tr><td>Street address</td><td><input name="addr1"></td></tr>
+         <tr><td>Postal code</td><td><input name="postcode" required></td></tr></table>
+  <label>Country <select name="country"><option value="">Choose…</option><option value="CA">Canada</option><option value="US">United States</option><option value="SE">Sweden</option></select></label>
+  <label>Date of birth <input type="date" name="dob"></label>
+  <fieldset><legend>Are you a student?</legend>
+    <label><input type="radio" name="student" value="y"> Yes</label>
+    <label><input type="radio" name="student" value="n"> No</label></fieldset>
+  <label><input type="checkbox" name="news"> Send me the newsletter</label>
+  <label>Comments <textarea name="comments"></textarea></label>
+  <label>Password <input type="password" name="pw"></label>
+  <label>Department <input name="dept" required aria-describedby="dept-help"></label>
+  <p id="dept-help">As it appears on your staff card.</p>
+  <div role="radiogroup" aria-label="Preferred contact">
+    <span role="radio" aria-checked="true" tabindex="0">Email</span> <span role="radio" aria-checked="false" tabindex="-1">Phone</span></div>
+  <shadow-field></shadow-field>
+  <div role="alert">Please check the postal code.</div>
+  <button type="submit">Send</button>
+</form>
+<script>
+  // A web component: its field lives in a shadow root, out of document.querySelectorAll's reach.
+  customElements.define('shadow-field', class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<label>Employee number <input name="emp"></label>'; }
+  });
+  document.getElementById('f').addEventListener('submit', (e) => e.preventDefault());
+  window.formState = () => Object.fromEntries([...new FormData(document.getElementById('f'))].concat([['news', document.querySelector('[name=news]').checked]]));
+</script>
+</body>
+</html>

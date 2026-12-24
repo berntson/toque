@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Blocking</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look>
+<style>
+  .num { font-variant-numeric: var(--style-nums, tabular-nums); color: var(--soft); font-size: var(--style-text-sm, 12px); white-space: nowrap; }
+  .add { display: flex; gap: 8px; padding: 8px 18px 12px; }
+  .add input { flex: 1; }
+  .rule { font: var(--style-text-sm, 12px)/1.5 var(--style-font-mono, ui-monospace, monospace); word-break: break-all; white-space: normal !important; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="top"><span class="meta" id="built"></span><span class="spacer"></span>
+    <button id="update">Update Lists</button></header>
+  <div id="nav"></div>
+  <section class="card"><h2>Filter lists</h2><div id="lists"></div></section>
+  <section class="card"><h2>Your rules</h2><div id="rules"></div>
+    <form class="add" id="addForm"><input type="text" id="rule" placeholder="example.com##.sticky-ad" aria-label="Rule"><button class="primary">Add</button></form>
+  </section>
+  <section class="card"><h2>Sites with their own settings</h2><div id="sites"></div></section>
+  <section class="card"><h2>Per-site styles and scripts</h2><div id="styles"></div></section>
+</main>
+<script src="common.js"></script>
+<script>
+  $('#nav').innerHTML = nav('blocking');
+  const describe = (s) => Object.entries(s).map(([k, v]) => `${k} ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ');
+
+  let timer;
+  async function draw() {
+    const [meta, status, rules, sites, styles] = await Promise.all([call('lists'), call('status'), call('rules'), call('sites'), call('styles')]);
+    const b = status.blocking;
+    const when = !meta.built ? '' : Date.now() / 1000 - meta.built < 60 ? 'just now' : Date.now() / 1000 - meta.built < 3600 ? ago(meta.built) + ' ago' : (dayLabel(meta.built) === 'Today' ? 'today at ' : 'on ' + dayLabel(meta.built) + ' at ') + new Date(meta.built * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('#built').textContent = b.updating ? 'Updating lists…' : meta.built ? 'Lists updated ' + when : 'Lists not downloaded yet';
+    $('#update').disabled = !!b.updating;
+    const lists = meta.lists || [];
+    $('#lists').innerHTML = lists.length ? lists.map((l) => `<div class="row"><div class="main"><div class="title">${esc(l.name)}</div><div class="sub">${esc(l.group || '')}</div></div>
+      <span class="num">${(l.requestRules ?? 0).toLocaleString()} blocking · ${(l.pageRules ?? 0).toLocaleString()} in-page</span></div>`).join('')
+      : '<div class="empty">No lists</div>';
+    $('#rules').innerHTML = rules.length ? rules.map((r) => `<div class="row"><div class="when">${r.n}.</div><div class="main"><div class="title rule">${esc(r.rule)}</div>${r.note ? `<div class="sub">${esc(r.note)}</div>` : ''}</div>
+      <span class="actions"><button class="link" data-remove="${r.n}" title="Remove" aria-label="Remove">×</button></span></div>`).join('')
+      : '<div class="empty">No rules</div>';
+    $('#sites').innerHTML = sites.length ? sites.map((s) => `<div class="row">${badge('https://' + s.host)}<div class="main"><div class="title">${esc(s.host)}</div><div class="sub">${esc(describe(s.settings || {}))}</div></div></div>`).join('')
+      : '<div class="empty">No sites</div>';
+    $('#styles').innerHTML = styles.length ? styles.map((s) => `<div class="row">${badge('https://' + s.host)}<div class="main"><div class="title">${esc(s.host)}</div><div class="sub">${esc(s.kinds.join(', '))}</div></div></div>`).join('')
+      : '<div class="empty">No styles</div>';
+    clearTimeout(timer);
+    if (b.updating) timer = setTimeout(draw, 1500);
+  }
+  $('#update').addEventListener('click', async () => {
+    $('#update').disabled = true; $('#built').textContent = 'Updating lists…';
+    try { await call('lists update'); } catch (err) { sayProblem('Couldn’t update the lists', err); }
+    draw();
+  });
+  $('#addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = $('#rule').value.trim();
+    if (!r) return;
+    try { await call('rules add', [r]); $('#rule').value = ''; } catch (err) { sayProblem('Couldn’t add the rule', err); }
+    draw();
+  });
+  $('#rules').addEventListener('click', async (e) => { if (e.target.dataset.remove) { await call('rules remove', [e.target.dataset.remove]); draw(); } });
+  window.onBrowserChanged = (t) => { if (t.some((x) => ['blocking', 'sites', 'styles'].includes(x))) draw(); };
+  draw();
+</script>
+</body>
+</html>

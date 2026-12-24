@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test form</title>
+<style>body { font: 15px -apple-system, sans-serif; margin: 40px; } label { display: block; margin: 12px 0; } #out { margin-top: 20px; padding: 10px; background: #eef; white-space: pre; }</style>
+</head>
+<body>
+<h1>Test form</h1>
+<!-- A fixture for `toque` checks: typing, clicks, keys, dialogs, uploads and pop-ups. -->
+<form id="f">
+  <label>Name <input id="name" name="name" autocomplete="off"></label>
+  <label>Colour <select id="colour"><option>red</option><option>green</option><option>blue</option></select></label>
+  <label><input type="checkbox" id="agree"> I agree</label>
+  <label>File <input type="file" id="file"></label>
+  <button type="submit" id="send">Send</button>
+</form>
+<p><a href="data:text/plain,hello%20from%20the%20test%20form" download="abr-test.txt">Download a file</a></p>
+<p><button id="ask">Ask a question</button> <button id="popup">Open a pop-up</button> <a href="https://example.com" target="_blank">New tab link</a></p>
+<div id="out"></div>
+<script>
+  const out = (s) => { document.getElementById('out').textContent += s + '\n'; };
+  document.getElementById('f').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const file = document.getElementById('file').files[0];
+    out(`sent name=${document.getElementById('name').value} colour=${document.getElementById('colour').value} agree=${document.getElementById('agree').checked} file=${file ? file.name : ''} trusted=${e.isTrusted}`);
+  });
+  document.getElementById('ask').addEventListener('click', (e) => { out('confirm=' + confirm('Proceed?') + ' trusted=' + e.isTrusted); });
+  document.getElementById('popup').addEventListener('click', () => { window.open('https://example.com/', 'pop', 'width=500,height=400'); out('opened pop-up'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') out('escape trusted=' + e.isTrusted); });
+</script>
+</body>
+</html>

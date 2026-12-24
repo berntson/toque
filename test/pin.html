@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PIN test</title>
+<style>body { font: 15px -apple-system, sans-serif; margin: 40px; } .boxes input { width: 2em; font-size: 20px; text-align: center; margin-right: 6px; }</style>
+</head>
+<body>
+<!-- A fixture for `toque pin` (hopper#2078): six one-digit boxes, as a chat app asks for its chat-history
+     PIN, each moving to the next on input as script-drawn pages do; `?single` shows one PIN field
+     instead. The page echoes what its own handlers received, so a check can see the fill arrived.
+     Made-up values only. -->
+<h1>Enter your PIN to restore chat history</h1>
+<form id="f" onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'submitted';">
+  <div class="boxes" id="boxes"></div>
+</form>
+<p id="out">waiting</p>
+<script>
+const single = location.search.includes('single');
+const host = document.getElementById('boxes');
+const state = [], keys = [];
+const show = () => {
+  document.getElementById('out').textContent = 'received ' + state.join('') + ' keys ' + keys.join('') +
+    (single ? '' : ' focus ' + [...host.children].indexOf(document.activeElement));
+};
+if (single) {
+  host.innerHTML = '<label>PIN <input type="password" inputmode="numeric" name="pin" maxlength="6"></label>';
+  const e = host.querySelector('input');
+  e.addEventListener('keydown', (ev) => keys.push(ev.key));
+  e.addEventListener('input', () => { state[0] = e.value; show(); });
+} else {
+  for (let i = 0; i < 6; i++) {
+    const e = document.createElement('input');
+    e.maxLength = 1; e.inputMode = 'numeric'; e.setAttribute('aria-label', 'PIN digit ' + (i + 1));
+    if (i === 0) e.autocomplete = 'one-time-code';
+    e.addEventListener('keydown', (ev) => keys.push(ev.key));
+    // As a controlled input: keep the state, write it back, move on.
+    e.addEventListener('input', () => {
+      state[i] = e.value.slice(-1); e.value = state[i];
+      if (state[i] && i < 5) host.children[i + 1].focus();
+      show();
+    });
+    host.appendChild(e);
+  }
+}
+</script>
+</body>
+</html>
