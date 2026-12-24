@@ -78,11 +78,12 @@ func replyTimeout(_ name: String, _ a: Args) -> Double {
 /// data (and its own cookie jar), never the user's.
 let scratch = !(ProcessInfo.processInfo.environment["\(Brand.env)_HOME"] ?? "").isEmpty
 
-/// The app a scratch `toque` starts: TOQUE_APP, else the build beside this binary.
+/// The app a scratch `toque` starts: TOQUE_APP, else the app this binary is in, else the build beside it.
 var scratchApp: String {
     if let a = ProcessInfo.processInfo.environment["\(Brand.env)_APP"], !a.isEmpty { return a }
     let exe = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
     let bin = exe.resolvingSymlinksInPath().deletingLastPathComponent()
+    if bin.path.hasSuffix(".app/Contents/Helpers") { return bin.deletingLastPathComponent().deletingLastPathComponent().path }   // a downloaded copy
     return bin.deletingLastPathComponent().appendingPathComponent("build-mac.noindex/\(Brand.name).app").path
 }
 

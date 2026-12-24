@@ -91,6 +91,7 @@ public enum Catalogue {
         live("relaunch", "relaunch [--from APP]", "Quit and start again (with --from, a new build copied over this one first), putting back every window, tab and scroll position, Claude's hidden ones and the front window too, without coming forward."),
         live("shot", "shot PATH [--toolbar | --full | --el LOCATOR | --labels]", "Save a PNG of the visible page (--full: the whole page; --el: one element; --toolbar: the whole window, toolbar included; --labels: the last snapshot's numbers drawn on their elements, taking a snapshot first if there is none)."),
         live("pdf", "pdf PATH", "Save the whole page as a PDF."),
+        live("update", "update [--check]", "This version, and a newer one if there is one to download (`ui run app.update` opens its page). --check: ask GitHub now. A copy built from the code never asks."),
         live("bench", "bench [--rounds N] [--look mac,safari,flat,clear]", "Time the window in each look (look.window), in hidden windows of Claude's: opening one, resizing, switching tabs, focusing the address bar, changing look (ms, main thread to drawn; glass compositing on the GPU not counted)."),
         live("find", "find TEXT [--back] | find TEXT --tabs [--mine]", "Find text in the page; again for the next match. --tabs: every tab whose page has the text, with the lines that hold it."),
         live("zoom", "zoom [in|out|reset|PERCENT]", "Page zoom for this site (remembered).", writes: true),

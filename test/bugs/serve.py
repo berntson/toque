@@ -12,6 +12,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             word = "marzipan" if p == "/read.html" else "sultana"
             head = {"Cache-Control": "no-store"} if p == "/bank.html" else {}
             body = "<title>Reading</title><nav>menu</nav><main><p>%s</p></main>" % ("Some words about %s cake and how to bake it. " % word * 8)
+        elif p.startswith("/release."):
+            head, body = {"Content-Type": "application/json"}, '{"tag_name": "%s"}' % {"new": "v99.10", "small": "v" + ".".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../VERSION")).read().strip().split(".")[:2]) + ".999", "old": "v0.0.9"}.get(p[9:], "v9<b>")
         elif p == "/attach":
             head, body = {"Content-Disposition": "attachment; filename=framed.txt"}, "framed"
         elif p == "/long":

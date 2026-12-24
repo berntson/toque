@@ -44,6 +44,7 @@ renames (a copy of your own should have its own: search for it). `hopper#N` and 
   whose `toque` draws the icon), `scripts/ios-check.sh` checks it in 20 seconds. Run that too after touching
   `Blocking/`, `PageScripts`, `Carry` or `Resources/blocking`. BrowserCore must build for iOS: no AppKit, no `Process`.
   `Toque.xcodeproj` is written by `scripts/ios-project.py`; change that. Never raise a rule list past 150,000: Safari refuses it.
+- Download: raise `VERSION`, share and push, then `scripts/release.sh` in the public copy (`--try` first). Publishing one needs the user's yes. Bundle fixes: about one a month, a third number (0.3.1) for one nobody need hear about, the second for one everybody should get (a security fix at once).
 - Share: `scripts/share.sh FOLDER` writes the core, without `BoltOns/` or history, to a repository of its own.
 - Test pages from a folder outside `~/Documents` (the script copies `test/form.html` to a temporary
   folder): opening a file under Documents makes macOS ask for permission, and the app waits on it.

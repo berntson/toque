@@ -18,6 +18,7 @@ In the palette, a prefix narrows the list: `>` commands, `#` open tabs, `*` book
 | Command | Id | Key |
 |---|---|---|
 | Settings… | `app.settings` | ⌘, |
+| Check for Updates, or Get Toque VERSION… (a downloaded copy only) | `app.update` | |
 | Set as Default Browser… (user only; gone once it is) | `app.default` | |
 | Quit Toque | `app.quit` | ⌘Q |
 

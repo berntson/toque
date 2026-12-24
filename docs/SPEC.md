@@ -395,6 +395,14 @@ matching, Safari bookmark import (keyword searches and location permission built
   follows the history: whenever visits are forgotten, a text with no visit of the user's left from within ten minutes of
   it goes, and so does one not read for 366 days; its words leave the index at once (`secure-delete`) and the file is
   overwritten (`secure_delete`, the log emptied). Turning the setting off stops keeping and deletes nothing.
+- **The download** (24 December 2026; `scripts/release.sh`, run in the public copy). The version is in `VERSION`. The script builds, puts
+  `toque` in `Contents/Helpers`, writes the repository into Info.plist (`ToqueReleases`), signs from the inside out with the
+  Developer ID certificate under the hardened runtime, has Apple approve the app and the disk image, checks that Gatekeeper takes both, and
+  publishes the image as a GitHub release. `--try` does all but Apple and GitHub. Apple silicon only.
+  A copy with `ToqueReleases` asks GitHub for the latest release once a day (`updates.check`, on; `Updates.swift`) and says so on the
+  start page and as Get Toque VERSION… in the Toque menu, which opens the repository's own release page. `toque update [--check]` says the
+  same. A release that only raises the third number (0.3.1) is small and is not announced: only `toque update` and Check for Updates
+  find it. One that raises the first or second is. Pushing code announces nothing. Toque never downloads or installs a version by itself; a copy built from the code never asks.
 - **Leaving an m. address** (hopper#2481, 24 December 2026): the mobile version of a site is kept for the site without its `m.` or
   `mobile.` label (`Store.desktopHost`), and Show the Desktop Version on such an address opens the same page on the site's own.
 - **Return in the address bar** opens the top hit or the site typed, or searches; an open tab that

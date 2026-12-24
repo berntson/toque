@@ -117,6 +117,12 @@ or after a year. It leaves out private windows, Claude's browsing, pages with a 
 `no-store`, as banks and webmail usually do; a page that is private but not marked is kept, so set such a site to never:
 `toque site HOST text never`.
 
+## Looking for a new version
+
+A downloaded Toque asks GitHub once a day which version is the latest (`updates.check`; `App/Updates.swift`). GitHub sees your IP
+address and the name Toque, as it would if you opened the page, and nothing else: no version, no identifier, no cookies. Turn
+it off in Settings › General › Updates. A copy you built yourself never asks.
+
 ## Proposals for the user
 
 1. **Declined** (7 November 2026: it can break sites; `protected` instead).

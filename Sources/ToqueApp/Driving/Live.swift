@@ -348,6 +348,10 @@ enum Live {
                 return .text(snapshotDelta(before.text, text))
             }
             return .text(text)
+        case "update":
+            if a.flags.contains("check") { try await Updates.check() }
+            return Reply(["version": Updates.current, "newer": Updates.newer as Any? ?? NSNull(), "worthSaying": Updates.worthSaying as Any? ?? NSNull(), "looks": Updates.repository != nil],
+                         Updates.newer.map { "\(Brand.name) \($0) can be downloaded; this is \(Updates.current)" } ?? "\(Brand.name) \(Updates.current)" + (Updates.repository == nil ? ", built from the code" : ""))
         case "bench":
             let rounds = max(1, min(30, a.options["rounds"].flatMap(Int.init) ?? 7))
             let looks = (a.options["look"] ?? "mac,safari,flat,clear").split(separator: ",").compactMap { WindowLook(rawValue: String($0)) }

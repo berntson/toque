@@ -228,6 +228,21 @@ check "index and file too" "$(sqlite3 "$TOQUE_HOME/history-text.sqlite" "create 
 0"
 T close --tab "$READ" >/dev/null; T close --tab "$BANK" >/dev/null; T settings set history.text false >/dev/null
 
+# A newer version to download: said only by a copy that looks for one
+check "a copy built from the code never looks" "$(T update --check)" "built from the code"
+UP="$(mktemp -d /tmp/toque-up.XXXXXX)"; mkdir -p "$UP/cache"
+V() { TOQUE_HOME="$UP" TOQUE_TEST_RELEASES="http://localhost:$P/release$1" "$ROOT/bin/toque" "${@:2}" 2>&1; }
+V .new update --check >/dev/null; check "a newer version is said" "$(V .new update)" "99.10 can be downloaded"
+V .new open browser://start >/dev/null; check "on the start page" "$(V .new text)" "Toque 99.10 is available"
+check "and in the menu" "$(V .new ui menus)" "Get Toque 99.10"
+V .new quit >/dev/null; sleep 1; rm "$UP/update.json"
+V .small update --check >/dev/null; check "a small release is found by asking" "$(V .small update)" "can be downloaded"
+V .small open browser://start >/dev/null; sleep 1; lacks "but not announced on the start page" "$(V .small text)" "is available"
+check "nor in the menu" "$(V .small ui menus)" "Check for Updates"
+V .small quit >/dev/null; sleep 1; rm "$UP/update.json"
+lacks "an older one is not" "$(V .old update --check)" "can be downloaded"; V .old quit >/dev/null; sleep 1
+check "an answer that is no version is refused" "$(V .odd update --check)" "did not say"; V .odd quit >/dev/null; rm -rf "$UP"
+
 # Closing the last window (hopper#2466); a window shows briefly
 S1() { python3 -c 'import json,sys; print([len(w["tabs"]) for w in json.load(open(sys.argv[1]))["windows"]])' "$TOQUE_HOME/session.json"; }
 for i in 1 2 3; do

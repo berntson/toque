@@ -131,6 +131,7 @@ public enum Settings {
         .init("drive.human", .bool, false,
               "Claude moves the pointer, scrolls and types gradually instead of all at once (slower). Per command: --human, --no-human."),
         .init("drive.humanSpeed", .number, 1, "The pace of `drive.human`: 2 is twice as fast, 0.5 half as fast (0.25–4)."),
+        .init("updates.check", .bool, true, "Once a day, ask GitHub whether there is a newer Toque, and say so on the start page and in the Toque menu. Only a downloaded copy asks; nothing about you is sent, and nothing is installed by itself."),
         .init("developer.network", .bool, false,
               "Keep a log of every request in each tab for `toque network` and `wait --idle` (uses a private WebKit interface; for fixing pages)."),
         .init("keys", .keys, [String: String](), "Key overrides by command id (see `toque commands`)."),
@@ -321,6 +322,7 @@ public enum Settings {
                                         keywords: ["ghost", "locked", "lock", "focus", "app nap", "throttle", "claude", "visible"]),
         "drive.ghost": .init(category: "Advanced", group: "Claude", title: "Let Claude's hidden pages draw while it works in them, on every site",
                              keywords: ["ghost", "hidden", "animation", "claude", "visible"]),
+        "updates.check": .init(category: "General", group: "Updates", title: "Say when there is a new version", keywords: ["update", "version", "download", "upgrade"]),
         "developer.network": .init(category: "Advanced", group: "Developer", title: "Keep a network log for Claude",
                                    keywords: ["requests", "network", "debug", "inspector", "developer"]),
     ]

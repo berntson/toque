@@ -73,6 +73,7 @@ final class Browser: NSObject {
     func start(background: Bool, restore: Bool = true) {
         self.background = background
         scheduleBackups()
+        Updates.start()
         content.start()
         watchSettings()
         GhostKeeper.shared.start()

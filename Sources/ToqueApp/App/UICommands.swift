@@ -60,6 +60,15 @@ enum UICommands {
             UICommand(id: "app.settings", label: "Settings…", key: "cmd+,", menu: "App") { _ in b.pages.showSettings() },
             UICommand(id: "app.default", label: "Set as Default Browser…", key: nil, menu: "App", guiOnly: true,
                       applies: { _ in !DefaultBrowser.isToque }) { _ in DefaultBrowser.set() },
+            UICommand(id: "app.update", label: "Check for Updates", key: nil, menu: "App", aliases: ["new version", "download"],
+                      title: { _ in Updates.worthSaying.map { "Get \(Brand.name) \($0)…" } ?? "Check for Updates" }, applies: { _ in Updates.repository != nil }) { t in
+                if Updates.worthSaying != nil { Updates.open(beside: t); return }
+                Task {
+                    let asked = (try? await Updates.check()) != nil
+                    if asked, Updates.newer != nil { Updates.open(beside: t); return }   // a small release too: the user asked
+                    t?.window.subtitle = asked ? "\(Brand.name) \(Updates.current) is the latest version" : "Could not check for updates"
+                }
+            },
             UICommand(id: "app.quit", label: "Quit \(Brand.name)", key: "cmd+q", menu: "App") { _ in NSApp.terminate(nil) },
 
             UICommand(id: "tab.new", label: "New Tab", key: "cmd+t", menu: "File") { t in

@@ -33,7 +33,7 @@ enum Menus {
     ]
 
     /// Items left out, not dimmed, while they do not apply: one of a pair always does.
-    private static let hides: Set<String> = ["login.unlock", "login.lock", "login.saved", "video.wall.add", "video.wall.remove", "app.default"]
+    private static let hides: Set<String> = ["login.unlock", "login.lock", "login.saved", "video.wall.add", "video.wall.remove", "app.default", "app.update"]
 
     /// The few menu items Safari 26 gives an icon, in the Safari window look (its own choices: the
     /// rest of its menus are words only).
@@ -77,6 +77,7 @@ enum Menus {
 
         sub(Brand.name, in: main) { m in
             system(m, "About \(Brand.name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+            add(["app.update"], to: m)
             m.addItem(.separator())
             add(["app.settings", "app.default", "-"], to: m)
             sub("Services", in: m) { NSApp.servicesMenu = $0 }

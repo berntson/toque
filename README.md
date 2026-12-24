@@ -60,8 +60,11 @@ arrive with macOS, and an app that is only the part you see.
 
 ## Try it
 
-You need macOS 15 or later, and Xcode or its Command Line Tools. This builds Toque and opens a throwaway copy
-that leaves everything else on your Mac alone:
+**[Download Toque](../../releases/latest)** for a Mac with Apple silicon and macOS 15 or later:
+open the disk image and drag Toque to Applications.
+
+**Or build it yourself**, which is the way to go if you want to change it. You need Xcode or its Command Line Tools. This
+builds Toque and opens a throwaway copy that leaves everything else on your Mac alone:
 
 ```
 scripts/build.sh

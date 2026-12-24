@@ -5,7 +5,16 @@ The browser as a person uses it. Its menus and keys are in [keys.md](keys.md), s
 
 ## Installing
 
-After `scripts/build.sh`, put the app and its command where your Mac will find them:
+**Downloaded:** open the disk image and drag Toque to Applications. For the `toque` command, which you and your agent use to drive it:
+
+```
+mkdir -p ~/.local/bin && ln -s /Applications/Toque.app/Contents/Helpers/toque ~/.local/bin/toque
+```
+
+When there is a newer version worth getting (0.4, not a small 0.3.1, which Check for Updates in the Toque menu finds), a downloaded Toque says so on the start page and in the Toque menu; get it, quit Toque, and drag
+the new one over the old. Your history, bookmarks and logins stay.
+
+**Built from the code:** after `scripts/build.sh`, put the app and its command where your Mac will find them:
 
 ```
 ditto build-mac.noindex/Toque.app ~/Applications/Toque.app

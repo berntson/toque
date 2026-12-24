@@ -53,6 +53,7 @@
   .tiles span { font-size: var(--style-text, 13px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
   .recent { margin-top: 30px; text-align: left; }
   .recent h2 { margin: 0 0 8px 4px; }
+  #update { position: fixed; bottom: 22px; left: 0; right: 0; text-align: center; font-size: var(--style-text, 13px); }
 </style>
 </head>
 <body>
@@ -71,6 +72,7 @@
   <nav class="tiles" id="tiles"></nav>
   <section class="recent card" id="recent" hidden><h2>Recently visited</h2><div id="recentRows"></div></section>
 </main>
+<div id="update" hidden><button class="link"></button></div>
 <script src="common.js"></script>
 <script>
   let settings = {};
@@ -213,7 +215,17 @@
     try { settings = await call('settings'); } catch {}
     preview = {};
     render();
+    newer();
   }
+
+  // A newer Toque to download, in a downloaded copy (Updates.swift).
+  async function newer() {
+    let v = null;
+    try { v = (await call('update')).worthSaying; } catch {}
+    $('#update').hidden = !v;
+    if (v) $('#update button').textContent = `Toque ${v} is available`;
+  }
+  $('#update button').addEventListener('click', () => call('update', ['open']));
 
   /** The palette shows a choice here while it is being made (key null: back to the settings). */
   window.toquePreview = (key, value) => {
@@ -221,6 +233,7 @@
     render();
   };
   window.onBrowserChanged = (topics) => {
+    if (topics.includes('update')) newer();
     if (topics.includes('settings')) load();
     else if (pick('start.style') === 'links' && (topics.includes('bookmarks') || topics.includes('history'))) drawLinks();
   };

@@ -142,6 +142,9 @@ final class Pages: NSObject, WKURLSchemeHandler {
                 Browser.shared.changed(["settings"])
                 reply(true, nil)
             } catch { reply(nil, "\(error)") }
+        case "update":   // the start page's line; "open" only ever opens the repository's own page
+            if args[0] == "open" { Updates.open(beside: tab) }
+            reply(["worthSaying": Updates.worthSaying as Any? ?? NSNull()], nil)
         case "context":
             reply(["settingsWindow": message.webView === settingsWindow?.contentView], nil)
         case "settings set":
