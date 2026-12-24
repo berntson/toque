@@ -5,9 +5,9 @@
 # Blocking in Safari needs the app group registered with Apple, which only Xcode's window or the developer
 # site can do; `phone --no-safari` installs without it (the Safari extensions then block nothing).
 # `testflight` uploads the last commit to TestFlight for the account's own testers only (Apple shows it to nobody else),
-# as the developer account signed in to Xcode; the app needs an entry on App Store Connect first. `--archive` stops
-# before uploading.
-#   scripts/ios.sh icon | build | run [SIMULATOR] | phone [--no-safari] | testflight [--archive]
+# as the developer account signed in to Xcode; the app needs an entry on App Store Connect first. `--outside` makes a build
+# that people outside the account can be given too, once Apple has reviewed it. `--archive` stops before uploading.
+#   scripts/ios.sh icon | build | run [SIMULATOR] | phone [--no-safari] | testflight [--outside] [--archive]
 # Build output goes to ~/Library/Caches/ToqueBuild/ios (TOQUE_IOS_BUILD), never here.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -29,6 +29,10 @@ find_team() {
 }
 if [[ $mode == testflight ]]; then
   find_team
+  inside=true archive_only=false
+  for a in "${@:2}"; do case $a in
+    --outside) inside=false ;; --archive) archive_only=true ;; *) echo "testflight takes --outside and --archive, not $a" >&2; exit 2 ;;
+  esac; done
   [[ -z "$(git status --porcelain)" ]] || { echo "Commit first: TestFlight gets the last commit." >&2; exit 1; }
   number="$(date -u +%Y%m%d.%H%M)"   # rises with every upload, as Apple requires
   archive="$out/Toque.xcarchive"; rm -rf "$archive"
@@ -38,12 +42,12 @@ if [[ $mode == testflight ]]; then
   # Apple refuses private methods: none of WebKit's underscored names may be in the app.
   if strings -a "$archive/Products/Applications/Toque.app/Toque" | grep -E '^_(set)?(NetworkConnectionIntegrity|networkConnectionIntegrity)'; then echo "a private WebKit method is in the app" >&2; exit 1; fi
   echo "Archived build $number ($(git rev-parse --short HEAD)): $archive"
-  [[ "${2:-}" == --archive ]] && exit 0
+  if $archive_only; then exit 0; fi
   plist="$out/testflight.plist"; rm -f "$plist"
   plutil -create xml1 "$plist"
   plutil -insert method -string app-store-connect "$plist"; plutil -insert destination -string upload "$plist"
   plutil -insert teamID -string "$team" "$plist"; plutil -insert signingStyle -string automatic "$plist"
-  plutil -insert testFlightInternalTestingOnly -bool true "$plist"; plutil -insert manageAppVersionAndBuildNumber -bool false "$plist"
+  plutil -insert testFlightInternalTestingOnly -bool $inside "$plist"; plutil -insert manageAppVersionAndBuildNumber -bool false "$plist"
   if xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$plist" -exportPath "$out/testflight" -allowProvisioningUpdates > "$out/testflight.log" 2>&1
   then echo "Uploaded build $number; Apple takes a few minutes to process it."
   else grep -iE "error" "$out/testflight.log" | head -10 >&2; echo "upload failed: $out/testflight.log" >&2; exit 1; fi

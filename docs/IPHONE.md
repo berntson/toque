@@ -63,6 +63,7 @@ scripts/build.sh            # the Mac side; its `toque` draws the icon
 scripts/ios.sh run          # build for the simulator, install, open
 scripts/ios-check.sh        # the checks, about 20 seconds
 scripts/ios.sh testflight   # the last commit to TestFlight, for the account's own testers
+scripts/ios.sh testflight --outside   # the same, in a build other people can be invited to
 scripts/ios.sh phone        # onto your iPhone, by cable or on the same network (see below)
 scripts/ios.sh phone --no-safari   # the same without the app group: everything but blocking in Safari
 ```
@@ -95,6 +96,8 @@ With a free Apple account an app stops opening after seven days, until it is ins
 **TestFlight.** `testflight` needs a paid membership. It signs with the same app ID and team as the account signed in to Xcode,
 registers the app IDs with Apple by itself (not the app group: step 4), and uploads. The app needs an entry on App Store
 Connect first, made once by hand, with an internal testing group. Internal builds are never reviewed and never public.
+A build made with `--outside` can also go to an external group: Apple reviews the first one of each version, and wants
+a description, a contact and notes for the reviewer (the app's TestFlight page, *Test Information*).
 What Apple's checks want is in the project: privacy manifests (`PrivacyInfo.xcprivacy`; add a reason there before using
 another of the calls Apple lists), all four ways up on iPad, an icon without transparency, and no private methods
 (`testflight` looks for the WebKit one that used to be here).

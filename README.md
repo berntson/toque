@@ -61,8 +61,7 @@ arrive with macOS, and an app that is only the part you see.
 ## Try it
 
 **[Download Toque](../../releases/latest)** for a Mac with Apple silicon and macOS 15 or later:
-open the disk image and drag Toque to Applications. (The first one is with Apple for approval; if that page is empty, build
-it yourself for now.)
+open the disk image and drag Toque to Applications.
 
 **Or build it yourself**, which is the way to go if you want to change it. You need Xcode 27 or its Command Line
 Tools (`xcode-select --install`), and no Apple developer account. This

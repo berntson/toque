@@ -65,20 +65,32 @@ enum SessionCookies {
         return stem.isEmpty ? name : stem
     }
     private static func host(_ c: HTTPCookie) -> String { c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain }
-    /// Whether a request to `host` carries the cookie (paths ignored: an upper bound).
-    private static func bound(_ c: HTTPCookie, for h: String) -> Bool {
-        c.domain.hasPrefix(".") ? (h == c.domain.dropFirst() || h.hasSuffix(c.domain)) : c.domain == h
+    /// The cookie domains a request to `h` carries (paths ignored: an upper bound): the host itself,
+    /// and `.host` and each parent with its dot.
+    private static func domains(for h: String) -> [String] {
+        var out = [h, "." + h], rest = Substring(h)
+        while let dot = rest.firstIndex(of: ".") {
+            rest = rest[rest.index(after: dot)...]
+            out.append("." + rest)
+        }
+        return out
     }
 
     /// The session cookies to delete so that no host's cookies outgrow what a server accepts.
     /// Only a host's own session cookies are chosen (never a parent domain's, never a cookie with
     /// an expiry date), and only families, so a sign-in cookie that is one small cookie stays.
     static func overBudget(_ all: [HTTPCookie]) -> [HTTPCookie] {
+        // One pass over the jar, then a few lookups a host: this runs on the main thread after every
+        // change to the jar, and asking every cookie about every host held up a full jar for good.
+        var size: [String: Int] = [:], session: [String: [HTTPCookie]] = [:]
+        for c in all {
+            size[c.domain, default: 0] += bytes(c)
+            if c.isSessionOnly { session[host(c), default: []].append(c) }
+        }
         var drop: [HTTPCookie] = []
-        for h in Set(all.filter(\.isSessionOnly).map(host)) {
-            var total = all.filter { bound($0, for: h) }.reduce(0) { $0 + bytes($1) }
+        for (h, own) in session {
+            var total = domains(for: h).reduce(0) { $0 + (size[$1] ?? 0) }
             guard total > hostBudget else { continue }
-            let own = all.filter { $0.isSessionOnly && host($0) == h }
             let families = Dictionary(grouping: own) { family($0.name) }
                 .map { (cookies: $0.value, size: $0.value.reduce(0) { $0 + bytes($1) }) }
                 .sorted { $0.size > $1.size }
