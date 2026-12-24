@@ -211,8 +211,6 @@ extension PhoneTab: WKNavigationDelegate {
         p.allowsContentJavaScript = site("javascript") != "off"
         p.preferredContentMode = site("version") == "desktop" ? .desktop : .mobile
         if #available(iOS 27.0, *) { p.globalPrivacyControlEnabled = site("gpc").map { $0 == "on" } ?? Settings.bool("privacy.globalPrivacyControl") }
-        Protection.apply(p, all: isPrivate || site("privacy") == "private-safari",
-                         fingerprinting: site("fingerprinting").map { $0 == "on" } ?? (Settings.string("privacy.level") != "safari"))
         if main {
             if action.navigationType != .backForward, (action.request.httpMethod ?? "GET") == "GET", ["http", "https"].contains(scheme),
                let c = phone.content.clean(u, from: action.sourceFrame.request.url), c != cleaned {
@@ -343,20 +341,6 @@ extension PhoneTab: UIScrollViewDelegate {
         if want != small { withAnimation(.snappy(duration: 0.25)) { small = want } }
     }
     func scrollViewShouldScrollToTop(_ s: UIScrollView) -> Bool { small = false; return true }
-}
-
-/// WebKit's fingerprinting protection, as on the Mac (Privacy.swift there says what each bit is).
-enum Protection {
-    static func apply(_ p: WKWebpagePreferences, all: Bool, fingerprinting: Bool) {
-        let get = NSSelectorFromString("_networkConnectionIntegrityPolicy"), set = NSSelectorFromString("_setNetworkConnectionIntegrityPolicy:")
-        guard p.responds(to: get), p.responds(to: set) else { return }
-        typealias Getter = @convention(c) (AnyObject, Selector) -> UInt
-        typealias Setter = @convention(c) (AnyObject, Selector, UInt) -> Void
-        let every: UInt = 1 << 0 | 1 << 6 | 1 << 7 | 1 << 8
-        let now = unsafeBitCast(p.method(for: get), to: Getter.self)(p, get)
-        let want = all ? now | every : (now & ~every) | (fingerprinting ? 1 << 6 : 0)
-        if want != now { unsafeBitCast(p.method(for: set), to: Setter.self)(p, set, want) }
-    }
 }
 
 enum Share {

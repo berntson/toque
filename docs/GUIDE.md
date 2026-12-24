@@ -8,7 +8,7 @@ The browser as a person uses it. Its menus and keys are in [keys.md](keys.md), s
 **Downloaded:** open the disk image and drag Toque to Applications. For the `toque` command, which you and your agent use to drive it:
 
 ```
-mkdir -p ~/.local/bin && ln -s /Applications/Toque.app/Contents/Helpers/toque ~/.local/bin/toque
+mkdir -p ~/.local/bin && ln -sfn /Applications/Toque.app/Contents/Helpers/toque ~/.local/bin/toque
 ```
 
 When there is a newer version worth getting (0.4, not a small 0.3.1, which Check for Updates in the Toque menu finds), a downloaded Toque says so on the start page and in the Toque menu; get it, quit Toque, and drag
@@ -18,10 +18,54 @@ the new one over the old. Your history, bookmarks and logins stay.
 
 ```
 ditto build-mac.noindex/Toque.app ~/Applications/Toque.app
-mkdir -p ~/.local/bin && ln -s "$PWD/bin/toque" ~/.local/bin/toque
+mkdir -p ~/.local/bin && ln -sfn "$PWD/bin/toque" ~/.local/bin/toque
+```
+
+Keep one or the other: if you had the download, quit it and delete it from Applications first. They are the same app to macOS, so
+your history, bookmarks and logins stay.
+
+If your Mac then says `toque: command not found`, add `~/.local/bin` to the places it looks, and open a new terminal:
+
+```
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
+```
+
+**If you build it often,** give it a certificate, or macOS takes each build for a new app and asks again about saved logins, the camera
+and so on. A free Apple account will do: in Xcode, Settings › Accounts, add yours, then Manage Certificates › + › Apple Development. `scripts/build.sh`
+finds it by itself.
+
+**Tell your agent.** So that it reaches for Toque in any folder, put this in its general instructions (`~/.claude/CLAUDE.md` for Claude Code),
+with the path to your copy:
+
+```
+For anything on the web use my browser, Toque, with the `toque` command. Read PATH/docs/DRIVING.md first; `toque help` lists the commands.
 ```
 
 Saved logins are kept in your Mac's keychain (File › Saved Logins…); you can import them from Apple Passwords.
+
+## Changing it and keeping up
+
+Ask your agent, in the folder with the code; it will find [AGENTS.md](../AGENTS.md) there. After a change:
+
+```
+scripts/build.sh
+toque relaunch --from build-mac.noindex/Toque.app
+```
+
+The second line puts the build in place of the running app and brings your windows back. To try one without touching your browser, put
+`TOQUE_HOME=/tmp/toque-try` before `bin/toque` as in the README.
+
+Commit your changes to your own copy. To take newer code, merge it, then build again:
+
+```
+git pull --no-rebase origin main
+```
+
+That is for a copy cloned straight from the original. If you made a fork on GitHub, run `git remote add upstream ADDRESS` once, with the
+original's address, and pull from `upstream` instead of `origin`.
+
+Your agent can settle a conflict. You will meet fewer if what is only yours stays out of the core: settings, site styles, extensions and
+[bolt-ons](BOLT-ONS.md) are never touched by an update. A copy built from the code doesn't say when there is something newer.
 
 ## The basics
 

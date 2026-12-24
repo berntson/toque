@@ -193,7 +193,10 @@ final class Downloads: NSObject, WKDownloadDelegate {
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
                   completionHandler: @escaping @MainActor (URL?) -> Void) {
-        let folder = URL(fileURLWithPath: (Settings.string("downloads.folder") as NSString).expandingTildeInPath)
+        // A scratch instance keeps its downloads in its own home, unless told where: never among the user's.
+        let set = Settings.string("downloads.folder")
+        let folder = Paths.isScratch && set == "~/Downloads" ? Paths.home.appendingPathComponent("downloads")
+            : URL(fileURLWithPath: (set as NSString).expandingTildeInPath)
         guard let key = keys[ObjectIdentifier(download)] else { completionHandler(nil); return }
         let finish: (URL?) -> Void = { url in
             if let url {

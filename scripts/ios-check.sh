@@ -8,8 +8,9 @@
 #                                               docs/IPHONE.md says which cases cannot pass
 set -uo pipefail
 cd "${0:A:h}/.."
-D="${1:-booted}" ROOT="$PWD" ID=net.berntson.agent-browser.phone
+D="${1:-booted}" ROOT="$PWD"
 APP="${TOQUE_IOS_BUILD:-$HOME/Library/Caches/ToqueBuild/ios}/Build/Products/Debug-iphonesimulator/Toque.app"
+ID="$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist" 2>/dev/null)"
 NEW=$(find Sources/BrowserCore Resources ios/Toque -type f -newer "$APP/Toque" 2>/dev/null | head -1)
 [[ -x "$APP/Toque" && -z "$NEW" ]] || { echo "ios-check: the built app is older than the code (${NEW:-no app}); run scripts/ios.sh build"; exit 1; }
 TMP="$(mktemp -d /tmp/toque-ios.XXXXXX)"; H="$TMP/home"

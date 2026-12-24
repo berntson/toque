@@ -164,7 +164,7 @@ struct SiteScreen: View {
         ("version", "Version", [("mobile", "Mobile"), ("desktop", "Desktop")]), ("popups", "Pop-ups", [("allow", "Allow"), ("block", "Block")]),
         ("javascript", "Scripts", [("on", "On"), ("off", "Off")]),
         ("camera", "Camera", [("ask", "Ask"), ("allow", "Allow"), ("deny", "Deny")]), ("microphone", "Microphone", [("ask", "Ask"), ("allow", "Allow"), ("deny", "Deny")]),
-        ("fingerprinting", "Fingerprinting Protection", [("on", "On"), ("off", "Off")]), ("gpc", "Ask Not to Be Tracked", [("on", "On"), ("off", "Off")]),
+        ("gpc", "Ask Not to Be Tracked", [("on", "On"), ("off", "Off")]),
     ]
     var body: some View {
         let _ = phone.changes

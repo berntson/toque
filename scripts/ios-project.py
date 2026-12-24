@@ -3,8 +3,7 @@
 Run it after adding a target or a build setting; new Swift files need nothing (Xcode reads the folders)."""
 import hashlib, pathlib
 
-APP = "net.berntson.agent-browser.phone"
-GROUP = "group." + APP
+APP = "$(TOQUE_APP_ID)"   # set in ios/Toque.xcconfig
 BLOCKERS = 8   # PhoneContent.blockers
 
 root = pathlib.Path(__file__).resolve().parent.parent / "ios"
@@ -23,12 +22,12 @@ def out(v, d=2):
 
 def q(s): return s if s and all(c.isalnum() and c.isascii() or c in "._/" for c in s) else '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
-common = dict(CODE_SIGN_STYLE="Automatic", CURRENT_PROJECT_VERSION=1, MARKETING_VERSION="0.1", GENERATE_INFOPLIST_FILE="YES", SWIFT_VERSION="5.0",
-              TARGETED_DEVICE_FAMILY="1,2", ENABLE_USER_SCRIPT_SANDBOXING="NO", INFOPLIST_KEY_CFBundleDisplayName="Toque", TOQUE_GROUP=GROUP)
+common = dict(CODE_SIGN_STYLE="Automatic", CURRENT_PROJECT_VERSION=1, MARKETING_VERSION=(root.parent / "VERSION").read_text().strip(), GENERATE_INFOPLIST_FILE="YES", SWIFT_VERSION="5.0",
+              TARGETED_DEVICE_FAMILY="1,2", ENABLE_USER_SCRIPT_SANDBOXING="NO", INFOPLIST_KEY_CFBundleDisplayName="Toque")
 
-def configs(key, debug, release):
+def configs(key, debug, release, **more):
     return add(key + "configs", "XCConfigurationList", defaultConfigurationIsVisible=0, defaultConfigurationName="Release", buildConfigurations=[
-        add(key + n, "XCBuildConfiguration", name=n, buildSettings=s) for n, s in (("Debug", debug), ("Release", release))])
+        add(key + n, "XCBuildConfiguration", name=n, buildSettings=s, **more) for n, s in (("Debug", debug), ("Release", release))])
 
 package = add("package", "XCLocalSwiftPackageReference", relativePath="..")
 products, targets, groups = [], [], []
@@ -73,6 +72,7 @@ target("ToqueSafari", "Safari", APP + ".safari", dict(INFOPLIST_FILE="Safari.pli
        scripts=[("Scripts", copy + 'rm -rf "$to/blocking"; cp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp "$PROJECT_DIR/../Resources/blocking/smart.js" "$PROJECT_DIR/../Resources/blocking/gaps.js" "$to/"\n"$PROJECT_DIR/../scripts/ios-scriptlets.py" "$PROJECT_DIR/../Resources/blocking/scriptlets.js" "$to/scriptlets.js"\ncp "$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png" "$to/icon.png"\n')])
 target("Toque", "Toque", APP, dict(INFOPLIST_FILE="Toque.plist", CODE_SIGN_ENTITLEMENTS="Toque.entitlements", ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks",
        INFOPLIST_KEY_UIApplicationSceneManifest_Generation="YES", INFOPLIST_KEY_UILaunchScreen_Generation="YES", INFOPLIST_KEY_UISupportedInterfaceOrientations="UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+       INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad="UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
        INFOPLIST_KEY_NSCameraUsageDescription="A website you are using asks for the camera.", INFOPLIST_KEY_NSMicrophoneUsageDescription="A website you are using asks for the microphone.",
        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription="A website you are using asks where you are.", INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription="Saves a picture from a page."), "application", "app", True,
        scripts=[("Page scripts", copy + 'rm -rf "$to/blocking" "$to/vendor"; mkdir -p "$to/vendor"\ncp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp -R "$PROJECT_DIR/../Resources/vendor/darkreader.js" "$PROJECT_DIR/../Resources/vendor/readability" "$to/vendor/"\n')],
@@ -80,12 +80,14 @@ target("Toque", "Toque", APP, dict(INFOPLIST_FILE="Toque.plist", CODE_SIGN_ENTIT
 targets = targets[-1:] + targets[:-1]
 
 plists = [add("file" + n, "PBXFileReference", lastKnownFileType="text.plist.xml", path=n, sourceTree="<group>") for n in ("Toque.plist", "Blocker.plist", "Safari.plist", "Toque.entitlements")]
+plists.append(add("xcconfig", "PBXFileReference", lastKnownFileType="text.xcconfig", path="Toque.xcconfig", sourceTree="<group>"))
 main = add("main", "PBXGroup", children=groups + plists + [add("products", "PBXGroup", children=products, name="Products", sourceTree="<group>")], sourceTree="<group>")
 base = dict(CLANG_ENABLE_MODULES="YES", IPHONEOS_DEPLOYMENT_TARGET="26.2", SDKROOT="iphoneos", ALWAYS_SEARCH_USER_PATHS="NO")
 add("project", "PBXProject", attributes={"BuildIndependentTargetsInParallel": 1, "LastUpgradeCheck": 2700}, developmentRegion="en", knownRegions=["en", "Base"], hasScannedForEncodings=0, mainGroup=main,
     minimizedProjectReferenceProxies=1, preferredProjectObjectVersion=77, packageReferences=[package], productRefGroup=uid("products"), projectDirPath="", projectRoot="", targets=targets,
     buildConfigurationList=configs("project", {**base, "DEBUG_INFORMATION_FORMAT": "dwarf", "ENABLE_TESTABILITY": "YES", "GCC_OPTIMIZATION_LEVEL": 0, "ONLY_ACTIVE_ARCH": "YES", "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG $(inherited)", "SWIFT_OPTIMIZATION_LEVEL": "-Onone"},
-                                   {**base, "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "SWIFT_COMPILATION_MODE": "wholemodule", "VALIDATE_PRODUCT": "YES"}))
+                                   {**base, "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "SWIFT_COMPILATION_MODE": "wholemodule", "VALIDATE_PRODUCT": "YES"},
+                                   baseConfigurationReference=uid("xcconfig")))
 p = root / "Toque.xcodeproj"
 p.mkdir(exist_ok=True)
 (p / "project.pbxproj").write_text("// !$*UTF8*$!\n" + out(dict(archiveVersion=1, classes={}, objectVersion=77, objects=objects, rootObject=uid("project")), 0) + "\n")

@@ -18,6 +18,7 @@ mkdir -p "$DEST"
 git archive HEAD -- . ':!BoltOns' | tar xf - -C "$DEST"
 perl -0pi -e 's/\A---\n.*?\n---\n+//s' "$DEST/AGENTS.md"   # the header this folder's own catalogue reads
 perl -pi -e "s/for \\w+'s apps/for the author's apps/" "$DEST"/Resources/vendor/{palette/palette.bundle.js,themes/themes.js,themes/styles.js}
+echo "BoltOns/" >> "$DEST/.gitignore"   # theirs, if they make one, is private too
 # This copy's own last look, if it has one.
 [[ ! -x BoltOns/share-check.sh ]] || BoltOns/share-check.sh "$DEST" || { echo "nothing committed"; exit 1; }
 [[ ! -e $DEST/BoltOns ]] || { echo "BoltOns/ got in; nothing committed"; exit 1; }

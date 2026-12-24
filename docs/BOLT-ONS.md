@@ -53,7 +53,19 @@ A route only clicks. It acts only while `signInHost` signs in automatically (`to
 
 The `BoltOns/` folder is built in when it has a `BoltOns.swift`, and Toque builds without it. The core
 calls two functions there: `BoltOns.install()` as the app or `toque` starts, and `BoltOns.appStarted()`
-once the app is up.
+once the app is up (true if it changed who keeps the logins). The least that works:
+
+```swift
+import BrowserCore
+
+public enum BoltOns {
+    public static func install() {}
+    public static func appStarted() -> Bool { false }
+}
+```
+
+`test/BoltOns/BoltOns.swift` is a fuller one, with a made-up password manager. In the public copy Git ignores `BoltOns/`, because it is
+where private things go: keep it in a private repository of its own if you want its history.
 
 Toque keeps logins in the Mac's keychain (`KeychainLogins.swift`, [LOGINS.md](LOGINS.md)) unless a password manager takes its place: `install()` may set `LoginStore.provider` to a `PasswordProvider`, a type
 with a name and one function that answers requests; `Sources/BrowserCore/LoginStore.swift` lists them.

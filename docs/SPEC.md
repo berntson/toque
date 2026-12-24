@@ -850,8 +850,11 @@ raise SIGPIPE and quit the browser; a long `TOQUE_HOME` gave a socket path past 
 - The commands stay the same words: `toque`'s data commands run from Shortcuts. Driving pages from outside is not
   possible on iOS, the one place the parity rule stops.
 - Blocking is the same engine in the app, and in Safari through eight content blockers and a web extension.
-- Between Mac and iPhone goes a file (`carry export`, `carry import`), which only adds. No syncing until there is a
-  developer team for iCloud. History, cookies and logins never go.
+- Between Mac and iPhone goes a file (`carry export`, `carry import`), which only adds. No syncing yet.
+  History, cookies and logins never go.
+- Only public methods on iPhone, so that Apple can take it: WebKit's fingerprinting protection, a private one, is left out
+  there (24 December 2026). `scripts/ios.sh testflight` uploads it for the developer account's own testers. The app ID and team are settings
+  (`ios/Toque.xcconfig`; a copy's own in `ios/Mine.xcconfig`, out of Git), so that anyone can sign their own.
 
 ### Later
 

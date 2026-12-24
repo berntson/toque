@@ -71,11 +71,12 @@ public enum HatArt {
     }
 
     /// A square PNG of the hat.
-    /// `full`: the tile fills the square, corners and all, for iPhone, which cuts its own.
+    /// `full`: the tile fills the square, corners and all, for iPhone, which cuts its own;
+    /// no transparency then, which the App Store refuses.
     public static func png(_ id: String, pixels: Int, full: Bool = false) -> Data {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
-                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                   bytesPerRow: 0, bitsPerPixel: 0)!
+                                   samplesPerPixel: full ? 3 : 4, hasAlpha: !full, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 32)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         draw(id, size: CGFloat(pixels), full: full)

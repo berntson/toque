@@ -1,0 +1,10 @@
+// Whose copy of the iPhone app this is. Apple lets one account sign an app ID, so a copy of your own
+// needs its own. Put yours in ios/Mine.xcconfig, which Git leaves alone:
+//
+//   TOQUE_APP_ID = com.example.toque
+//   DEVELOPMENT_TEAM = ABCDE12345
+//
+// The team is the ten characters at developer.apple.com/account, or pick it in Xcode. scripts/ios.sh reads these too.
+TOQUE_APP_ID = net.berntson.agent-browser.phone
+TOQUE_GROUP = group.$(TOQUE_APP_ID)
+#include? "Mine.xcconfig"

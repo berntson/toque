@@ -6,6 +6,7 @@
 # TOQUE_HOME=/tmp/toque-smoke scripts/smoke.sh runs it against the build in a scratch instance.
 set -uo pipefail
 cd "${0:A:h}/.."
+[[ -n "${TOQUE_HOME:-}" ]] && PATH="$PWD/bin:$PATH"   # the build, not the installed command
 TMP="$(mktemp -d)"
 # With TOQUE_HOME set it drives a scratch instance of the build instead (scripts/drive-check.sh does).
 if [[ -n "${TOQUE_HOME:-}" ]]; then was_running=no; else was_running=$(pgrep -qf "Toque.app/Contents/MacOS" && echo yes || echo no); fi

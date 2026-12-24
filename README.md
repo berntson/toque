@@ -61,18 +61,22 @@ arrive with macOS, and an app that is only the part you see.
 ## Try it
 
 **[Download Toque](../../releases/latest)** for a Mac with Apple silicon and macOS 15 or later:
-open the disk image and drag Toque to Applications.
+open the disk image and drag Toque to Applications. (The first one is with Apple for approval; if that page is empty, build
+it yourself for now.)
 
-**Or build it yourself**, which is the way to go if you want to change it. You need Xcode or its Command Line Tools. This
+**Or build it yourself**, which is the way to go if you want to change it. You need Xcode 27 or its Command Line
+Tools (`xcode-select --install`), and no Apple developer account. This
 builds Toque and opens a throwaway copy that leaves everything else on your Mac alone:
 
 ```
 scripts/build.sh
 TOQUE_HOME=/tmp/toque-try bin/toque open example.com
 TOQUE_HOME=/tmp/toque-try bin/toque show
+TOQUE_HOME=/tmp/toque-try bin/toque quit     # when you have seen enough
 ```
 
-If you like it, [the guide](docs/GUIDE.md#installing) has the two lines that install it. Or give this page
+If you like it, [the guide](docs/GUIDE.md#installing) has the lines that install it, and how to [keep your changes](docs/GUIDE.md#changing-it-and-keeping-up)
+while taking newer code. Or give this page
 to your agent and ask it to set things up.
 
 ## On your iPhone

@@ -10,7 +10,7 @@
 # launchd jobs may not read ~/Documents. The job: scripts/launchd/net.berntson.toque-keepalive.plist.
 set -uo pipefail
 if pgrep -xq Toque; then exit 0; fi
-APP="$HOME/Applications/Toque.app"
+APP="$HOME/Applications/Toque.app"; [[ -d $APP ]] || APP="/Applications/Toque.app"
 [[ -d $APP ]] || { echo "$(date '+%F %T') no $APP"; exit 1; }
 /usr/bin/open -g -j -a "$APP" --args --keepalive-once
 echo "$(date '+%F %T') checked"

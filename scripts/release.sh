@@ -45,7 +45,7 @@ sign "$APP/Contents/PlugIns/ToqueDock.docktileplugin"
 sign --entitlements scripts/Toque.entitlements --identifier net.berntson.agent-browser "$APP"
 codesign --verify --deep --strict "$APP"
 
-approve() { xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait 2>&1 | tee "$OUT/notary.log" | grep -q "status: Accepted" || { cat "$OUT/notary.log"; stop "Apple did not approve ${1:t}"; }; }
+approve() { xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait > "$OUT/notary.log" 2>&1; grep -q "^ *status: Accepted" "$OUT/notary.log" || { cat "$OUT/notary.log"; stop "Apple did not approve ${1:t}"; }; }
 if [[ -z $TRY ]]; then
   ditto -c -k --keepParent "$APP" "$OUT/Toque.zip"; approve "$OUT/Toque.zip"
   xcrun stapler staple -q "$APP"

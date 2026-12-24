@@ -2,7 +2,8 @@
 
 The same browser core as the Mac's, with a window made for a hand, and the ad blocker for Safari as well.
 It is SwiftUI around WKWebView, in `ios/`; everything that is not a window comes from `Sources/BrowserCore`.
-First built on 23 December 2026. So far it has run only in Apple's simulator.
+First built on 23 December 2026. It reaches a phone straight from Xcode's tools or through TestFlight (*Building* below); until 24 December it had run
+only in Apple's simulator.
 
 ## What it does
 
@@ -43,28 +44,62 @@ No history, cookies, logins or anything about signing in goes along (`Carry.swif
 
 ## Not there
 
-- **Live syncing** with the Mac. It needs iCloud, which needs a paid developer team; the file does until then.
+- **Live syncing** with the Mac. It would go through iCloud, which needs a paid developer team; the file does until it is built.
 - **An agent in the window.** iOS lets no app be driven from outside, in the background or otherwise. Shortcuts can
   open pages and run the data commands.
+- **Fingerprinting protection.** The Mac turns on WebKit's own by a private method; the App Store allows only public ones,
+  and there is no public one (checked in the iOS 27.3 headers). `site HOST fingerprinting` is kept and carried, but does nothing here.
 - **Saved logins** from the Mac's password manager. iPhone's own password filling works in pages.
 - **Being the default browser.** Apple grants the entitlement on request
   (`com.apple.developer.web-browser`); without it Toque is not in that list. Passkeys in pages need it too.
 
 ## Building
 
+You need Xcode 27 itself, not only its Command Line Tools, with its iOS part (Xcode › Settings › Components), and for a phone, iOS 26.2 or later.
+The scripts use a simulator called iPhone 17; `scripts/ios.sh run "iPhone 18 Pro"` uses another (`xcrun simctl list devices available`).
+
 ```
 scripts/build.sh            # the Mac side; its `toque` draws the icon
 scripts/ios.sh run          # build for the simulator, install, open
 scripts/ios-check.sh        # the checks, about 20 seconds
-scripts/ios.sh phone        # onto a connected iPhone; needs a developer team, and its app group registered in Xcode once
+scripts/ios.sh testflight   # the last commit to TestFlight, for the account's own testers
+scripts/ios.sh phone        # onto your iPhone, by cable or on the same network (see below)
 scripts/ios.sh phone --no-safari   # the same without the app group: everything but blocking in Safari
 ```
 
 `ios/Toque.xcodeproj` is written by `scripts/ios-project.py`: change that, not the project. New files in `ios/Toque`
-are picked up by themselves. The bundle identifier and the app group are at the top of the script; a copy of your
-own should have its own.
+are picked up by themselves.
 
-`ios-check.sh --safari` runs the blocking cases in Safari, once the extensions are turned on in the simulator.
+**Your own copy, on your own iPhone.** Apple lets one account sign an app ID, and the one in the code is the author's.
+The simulator doesn't mind; a phone does. Once:
+
+1. Sign in to your Apple account in Xcode (Settings › Accounts), and turn on Developer Mode on the phone
+   (Settings › Privacy & Security).
+2. Make `ios/Mine.xcconfig`, which Git leaves alone, so that pulling newer code never touches it:
+
+   ```
+   TOQUE_APP_ID = com.example.toque
+   DEVELOPMENT_TEAM = ABCDE12345
+   ```
+
+   The extensions and the app group take their names from the app ID.
+3. `scripts/ios.sh phone --no-safari` installs everything but blocking in Safari.
+4. For blocking in Safari too, the app group needs registering, and `xcodebuild` won't do it: open `ios/Toque.xcodeproj`
+   and, under Signing & Capabilities, tick the group for Toque, ToqueSafari and each Blocker. Or do it at
+   developer.apple.com/account (Identifiers: register the App Group, then choose it in each app ID's App Groups).
+   Then `scripts/ios.sh phone`.
+
+Settle on the app ID before the first `phone`: Apple lets a free account make ten in a week, and this app with its extensions uses all ten.
+With a free Apple account an app stops opening after seven days, until it is installed again; a paid membership gives a year.
+
+**TestFlight.** `testflight` needs a paid membership. It signs with the same app ID and team as the account signed in to Xcode,
+registers the app IDs with Apple by itself (not the app group: step 4), and uploads. The app needs an entry on App Store
+Connect first, made once by hand, with an internal testing group. Internal builds are never reviewed and never public.
+What Apple's checks want is in the project: privacy manifests (`PrivacyInfo.xcprivacy`; add a reason there before using
+another of the calls Apple lists), all four ways up on iPad, an icon without transparency, and no private methods
+(`testflight` looks for the WebKit one that used to be here).
+
+`ios-check.sh booted --safari` runs the blocking cases in Safari, once the extensions are turned on in the simulator.
 In the iOS 27.2 simulator the helper Safari loads content blockers with (`ContentBlockerLoader`) does not start, for
 any app, so there only the web extension can be tried: 102 of 124 pass, 14 of the rest being requests the blockers
 would stop and 8 the inline scripts above. The blockers' files are checked by compiling them with WebKit.

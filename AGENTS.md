@@ -4,7 +4,7 @@ A WebKit browser that the user uses and Claude drives with `toque`, without a br
 `docs/ARCHITECTURE.md` is the map of the code: read it first. `docs/SPEC.md` is the contract (decisions, what is
 done and next); README.md lists the other pages. The name lives in `Brand` (`Core.swift`); it was Agent Browser until
 18 October 2026, and the bundle ID stays `net.berntson.agent-browser` so cookies, permissions and logins survive
-renames (a copy of your own should have its own: search for it). `hopper#N` and `docket#N` are the author's private issue numbers.
+renames (leave it in a copy for your own use; one you give to others needs its own, everywhere it appears, before its first use). `hopper#N` and `docket#N` are the author's private issue numbers.
 
 - **Core and bolt-ons** (`docs/BOLT-ONS.md`). Change anything in the core
   that needs changing, but keep it sorted: what anyone could use goes in the core; what is one
@@ -27,7 +27,7 @@ renames (a copy of your own should have its own: search for it). `hopper#N` and 
 - The palette (⌘K) is App Kit's palette part in a see-through panel (`Palette.swift`,
   `pages/palette-page.js`); its entries are the command table, so a new command appears there
   without more work. `toque ui palette QUERY` shows what it lists.
-- Build: `scripts/build.sh` (Swift Package Manager; Command Line Tools are enough). Build products
+- Build: `scripts/build.sh` (Swift Package Manager; Xcode 27 or its Command Line Tools). Build products
   go to `~/Library/Caches/ToqueBuild`; the app lands in `build-mac.noindex/` and `toque` in `bin/`
   (both gitignored, with SwiftPM's resource bundles beside them). Install: quit the app
   (`toque quit`), then `ditto "build-mac.noindex/Toque.app" "$HOME/Applications/Toque.app"`.
@@ -44,8 +44,8 @@ renames (a copy of your own should have its own: search for it). `hopper#N` and 
   whose `toque` draws the icon), `scripts/ios-check.sh` checks it in 20 seconds. Run that too after touching
   `Blocking/`, `PageScripts`, `Carry` or `Resources/blocking`. BrowserCore must build for iOS: no AppKit, no `Process`.
   `Toque.xcodeproj` is written by `scripts/ios-project.py`; change that. Never raise a rule list past 150,000: Safari refuses it.
-- Download: raise `VERSION`, share and push, then `scripts/release.sh` in the public copy (`--try` first). Publishing one needs the user's yes. Bundle fixes: about one a month, a third number (0.3.1) for one nobody need hear about, the second for one everybody should get (a security fix at once).
-- Share: `scripts/share.sh FOLDER` writes the core, without `BoltOns/` or history, to a repository of its own.
+- Download (the author's job, in the public copy): raise `VERSION`, share and push, then `scripts/release.sh` in the public copy (`--try` first). Publishing one needs the user's yes. Bundle fixes: about one a month, a third number (0.3.1) for one nobody need hear about, the second for one everybody should get (a security fix at once).
+- Share (the author's job): `scripts/share.sh FOLDER` writes the core, without `BoltOns/` or history, to a repository of its own.
 - Test pages from a folder outside `~/Documents` (the script copies `test/form.html` to a temporary
   folder): opening a file under Documents makes macOS ask for permission, and the app waits on it.
 - Never type a password with `toque` and never click the key button or the sign-in sheet. The only
