@@ -41,15 +41,16 @@ extension Tab {
         window.subtitle = "Claude is filling a PIN"
         let pin: String
         if !Unlock.isUnlocked, LoginStore.heldOnce == chosen.id {
-            guard let p = LoginStore.password(id: chosen.id) else { throw CoreError("the PIN allowed once didn't answer") }
-            pin = p
+            pin = try await Unlock.secret(host: host, user: "", id: chosen.id)
         } else {
-            guard await Unlock.check(reason: "let Claude fill your PIN \(chosen.name) on \(host)"),
-                  let p = LoginStore.password(id: chosen.id) else {
+            guard await Unlock.check(reason: "let Claude fill your PIN \(chosen.name) on \(host)") else {
                 window.subtitle = "Declined"
                 throw CoreError("locked, and the user did not approve")
             }
-            pin = p
+            do { pin = try await Unlock.secret(host: host, user: "", id: chosen.id) } catch {
+                window.subtitle = Unlock.why(error)
+                throw CoreError("\(LoginStore.name) is unlocked but gave no PIN: \((error as? CoreError)?.message ?? "\(error)")")
+            }
         }
         guard !pin.isEmpty else { throw CoreError("l\(chosen.id) has no PIN saved") }
         guard secureHost == host else { throw CoreError("the page changed; nothing filled") }

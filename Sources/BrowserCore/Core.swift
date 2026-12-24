@@ -144,7 +144,7 @@ public struct Args {
 
     /// Options that take a value; every other `--name` is a boolean flag, and so is a valued name
     /// followed by another option (`new --window --note X`).
-    public static let valued: Set<String> = ["as", "rules", "tab", "limit", "folder", "title", "since", "older-than", "host", "to", "text", "file", "note", "move", "resize", "timeout", "brightness", "contrast", "sepia", "base", "tag", "tags", "summary",
+    public static let valued: Set<String> = ["as", "rules", "field", "tab", "limit", "folder", "title", "since", "older-than", "host", "to", "text", "file", "note", "move", "resize", "timeout", "brightness", "contrast", "sepia", "base", "tag", "tags", "summary",
                                               "frame", "nth", "state", "url", "js", "for", "viewport", "ua", "appearance", "media", "scale",
                                               "profile", "match", "world", "run-at", "frames", "mods", "steps", "from", "at", "days", "path",
                                               "delay", "filter", "el", "session", "out", "within", "only", "name", "har", "press", "adapter", "downloads",

@@ -19,7 +19,7 @@ enum Menus {
     static let layout: [(String, [Entry])] = [
         ("File", ["window.new", "window.private", "tab.new", "address.focus", "-",
                   "window.close", "tab.close", "-",
-                  "login.signin", "login.unlock", "login.lock", "-",
+                  "login.signin", "login.unlock", "login.lock", "login.saved", "-",
                   "page.share", "page.pdf", "-", "page.print"]),
         ("Edit", ["page.copyAddress", "-", .submenu("Find", ["find.show", "find.next", "find.previous"])]),
         ("View", ["palette.show", "-", "page.stop", "page.reload", "-",
@@ -33,7 +33,7 @@ enum Menus {
     ]
 
     /// Items left out, not dimmed, while they do not apply: one of a pair always does.
-    private static let hides: Set<String> = ["login.unlock", "login.lock", "video.wall.add", "video.wall.remove", "app.default"]
+    private static let hides: Set<String> = ["login.unlock", "login.lock", "login.saved", "video.wall.add", "video.wall.remove", "app.default"]
 
     /// The few menu items Safari 26 gives an icon, in the Safari window look (its own choices: the
     /// rest of its menus are words only).

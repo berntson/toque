@@ -10,12 +10,14 @@ set -uo pipefail
 cd "${0:A:h}/.."
 D="${1:-booted}" ROOT="$PWD" ID=net.berntson.agent-browser.phone
 APP="${TOQUE_IOS_BUILD:-$HOME/Library/Caches/ToqueBuild/ios}/Build/Products/Debug-iphonesimulator/Toque.app"
+NEW=$(find Sources/BrowserCore Resources ios/Toque -type f -newer "$APP/Toque" 2>/dev/null | head -1)
+[[ -x "$APP/Toque" && -z "$NEW" ]] || { echo "ios-check: the built app is older than the code (${NEW:-no app}); run scripts/ios.sh build"; exit 1; }
 TMP="$(mktemp -d /tmp/toque-ios.XXXXXX)"; H="$TMP/home"
 mkdir -p "$TMP/www" "$H/cache/lists"
 for id in $(sed -n 's/^ *List(id: "\([^"]*\)".*/\1/p' Sources/BrowserCore/Blocking/Blocklists.swift); do echo '! made up' > "$H/cache/lists/$id.txt"; done
 P=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 -I test/blocking/make.py "$TMP" "$P"
-echo 'made up' > "$TMP/www/file.bin"; echo '<title>Second</title><body style="background:white">second' > "$TMP/www/two.html"
+echo 'made up' > "$TMP/www/file.bin"; echo '<title>Second</title><body style="background:white">second' > "$TMP/www/two.html"; cp test/bugs/dark.html "$TMP/www/"
 python3 -I test/blocking/serve.py "$P" "$TMP/www" >/dev/null 2>&1 & S=$!
 trap 'xcrun simctl terminate "$D" $ID 2>/dev/null; kill $S 2>/dev/null; rm -rf "$TMP"' EXIT
 fails=0
@@ -91,7 +93,32 @@ check "the files for Safari are sound, with the site let off" "$out[20]" "5 soun
 out=("${(@f)$(go <<X
 tab 1
 sleep 1
+open $U/
+sleep 1
+place
+show tabs
+sleep 0.3
+place
+sleep 1
+place
+hide
+sleep 1
+place
+run settings set dark.mode on
+run site localhost dark unset
+open $U/dark.html?night
+sleep 2
+eval getComputedStyle(logo).fill
+open $U/dark.html?plain
+sleep 2
+eval getComputedStyle(note).backgroundColor
 X
 )}")
+check "a page dark by itself keeps its colours" "$out[18]" "rgb(255, 255, 255)"
+check "a light one is darkened, its variables too" "$out[21]" "rgb(27, 30, 31)"
 check "tabs are back after the app is ended" "$out[1]" "two.html"
+check "a page has its picture taken" "$out[5]" "shown, picture"
+check "but not on its way to the tab view" "$out[8]" "no picture"
+check "where it is hidden" "$out[10]" "hidden, no picture"
+check "and it is back in its place after" "$out[13]" "shown, picture"
 (( fails == 0 )) && echo "ios-check: all passed" || { echo "ios-check: $fails failed"; exit 1; }

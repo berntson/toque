@@ -36,8 +36,13 @@ extension Tab {
             guard let next = await Task.detached(operation: { LoginStore.code(host: pending.host, user: pending.user) }).value else { return }
             c = next
         }
-        guard secureHost == host else { return }
-        let result = try? await webView.callAsyncJavaScript(rightPageJS + oneTimeCodeJS + """
+        if let said = await putCode(c.code, on: host) { window.subtitle = said }
+    }
+
+    /// Fills the page's empty code field (or boxes) with `code`; never sends it. What it did, or nil.
+    func putCode(_ code: String, on host: String) async -> String? {
+        guard secureHost == host else { return nil }
+        return try? await webView.callAsyncJavaScript(rightPageJS + oneTimeCodeJS + """
             const f = codeField(); if (!f) return 'No code field on this page';
             const put = (e, v) => {
               e.focus();
@@ -47,8 +52,7 @@ extension Tab {
             };
             if (f.length === 1) put(f[0], code); else f.forEach((e, i) => put(e, code[i] || ''));
             return 'Filled the two-factor code';
-            """, arguments: ["code": c.code, "origin": "https://\(host)"], contentWorld: .defaultClient)
-        if let message = result as? String { window.subtitle = message }
+            """, arguments: ["code": code, "origin": "https://\(host)"], contentWorld: .defaultClient) as? String
     }
 }
 

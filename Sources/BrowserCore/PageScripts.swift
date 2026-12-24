@@ -31,11 +31,12 @@ public enum PageScripts {
 
     /// The script that hides what the site's rules say, for a world of its own; nil for nothing to hide.
     public static func hiding(_ p: SiteRules.Page) -> String? {
-        guard !p.hide.isEmpty || !p.css.isEmpty || !p.smart.isEmpty else { return nil }
-        return smart + "\n__toqueHide(\(JSON.string(["hide": p.hide, "css": p.css, "smart": p.smart], pretty: false)));"
+        let close = p.gaps ? gaps + "\n__toqueGaps();" : nil
+        guard !p.hide.isEmpty || !p.css.isEmpty || !p.smart.isEmpty else { return close }
+        return (close.map { $0 + "\n" } ?? "") + smart + "\n__toqueHide(\(JSON.string(["hide": p.hide, "css": p.css, "smart": p.smart], pretty: false)));"
     }
 
-    private static let smart = Scriptlets.file("smart.js")
+    private static let smart = Scriptlets.file("smart.js"), gaps = Scriptlets.file("gaps.js")
 
     /// What decides whether a page is dark, and how: the settings, and each site's own (`dark`, `dark.*`).
     public static let darkKeys = ["dark", "dark.brightness", "dark.contrast", "dark.sepia"]
@@ -54,13 +55,20 @@ public enum PageScripts {
         return sites
     }
 
+    /// Dark Reader as Toque runs it. In WebKit it reads `background: var(--x) !important` with the "!important"
+    /// left in the value, writes a rule that means nothing, and the box stays light under light words. Still so
+    /// in 4.9.135; the file itself is untouched. scripts/bugs-check.sh says if a new release needs another look.
+    public static func darkLibrary(_ source: String) -> String {
+        source.replacingOccurrences(of: "const val = match[1].trim();", with: "const val = match[1].replace(/!\\s*important\\s*$/, '').trim();")
+    }
+
     /// Runs in every frame, in the dark world, where Dark Reader is or can be asked for (`darkFetch`).
     public static func dark(_ config: [String: Any]) -> String {
         """
         (() => {
           if (location.protocol === 'browser:') return;
           const wake = matchMedia('(prefers-color-scheme: dark)');
-          let last = null, ready = false, asked = false;
+          let last = null, ready = false, asked = false, own = false, turns = 0;
           // Cross-origin style sheets and images, fetched by the app: bytes and their type, so an
           // image (a dark checkmark, say) can be analysed and inverted too (hopper#205).
           const setUp = () => { ready = true; DarkReader.setFetchMethod((url) => window.webkit.messageHandlers.darkFetch.postMessage(String(url))
@@ -75,7 +83,7 @@ public enum PageScripts {
             if (document.readyState === 'complete') setTimeout(ticks, 1500); else window.addEventListener('load', () => setTimeout(ticks, 1500));
           };
           // The Mac turning dark while a page is open.
-          wake.addEventListener('change', () => { if (last && !ready) window.__abrDark(last); });
+          wake.addEventListener('change', () => { if (last) { own = false; window.__abrDark(last); } });
           // The nearest site (this host or a parent domain) that sets each value wins; then the setting.
           const pick = (cfg) => {
             const got = {};
@@ -91,7 +99,7 @@ public enum PageScripts {
               if (i < 0) break;
               h = h.slice(i + 1);
             }
-            return { mode: got.dark ?? cfg.mode, brightness: got['dark.brightness'] ?? cfg.brightness,
+            return { asked: got.dark === 'on', mode: got.dark ?? cfg.mode, brightness: got['dark.brightness'] ?? cfg.brightness,
                      contrast: got['dark.contrast'] ?? cfg.contrast, sepia: got['dark.sepia'] ?? cfg.sepia };
           };
           window.__abrDark = (cfg) => {
@@ -106,13 +114,66 @@ public enum PageScripts {
               }
             }
             const theme = { brightness: p.brightness, contrast: p.contrast, sepia: p.sepia };
-            const mode = p.mode;
+            const mode = own && !p.asked ? 'off' : p.mode;
             try { DarkReader.auto(false); } catch (e) {}
             if (mode === 'on') DarkReader.enable(theme);
             else if (mode === 'system') DarkReader.auto(theme);
             else DarkReader.disable();
             setTimeout(ticks, 1500);
+            look(100);
           };
+          // A page that is dark by itself keeps its own colours: darkened twice, its white logo went
+          // dark and its colours dull (hopper#2487). A site the user turned dark by hand is darkened anyway.
+          const look = (ms) => setTimeout(() => {
+            if (!last || !ready || !document.body) return;
+            const p = pick(last);
+            if (p.asked || !(p.mode === 'on' || (p.mode === 'system' && wake.matches))) return;
+            const now = ownDark();
+            if (now !== own && turns++ < 20) { own = now; window.__abrDark(last); }
+          }, ms);
+          const rgba = (c) => { const m = (c.match(/[\\d.]+/g) || []).map(Number); return /^rgb/.test(c) && m.length > 2 ? [m[0], m[1], m[2], m.length > 3 ? m[3] : 1] : null; };
+          // The page's own colour at an element: true for dark, false for light, null where it has none.
+          const shade = (el) => { const c = rgba(getComputedStyle(el).backgroundColor); return !c || c[3] < 0.9 ? null : (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 < 0.25; };
+          const ownDark = () => {
+            // Dark Reader's sheets are off, and the page's transitions stopped, only while this reads: nothing is drawn.
+            const sheets = [...document.querySelectorAll('style.darkreader')].map((s) => s.sheet).filter((s) => s && !s.disabled);
+            const still = document.createElement('style');
+            still.className = 'darkreader'; still.textContent = '* { transition: none !important; }';
+            document.documentElement.append(still);
+            for (const s of sheets) s.disabled = true;
+            try {
+              // What lies under it all: the page, or the box that holds all of it.
+              const root = document.documentElement, body = document.body;
+              let under = shade(root) ?? shade(body);
+              for (let el = body, i = 0; under === null && i < 8; i++) {
+                const all = el.getBoundingClientRect();
+                el = [...el.children].find((c) => { const r = c.getBoundingClientRect(); return r.width >= all.width * 0.9 && r.height > 0 && r.height >= all.height * 0.9; });
+                if (!el) break;
+                under = shade(el);
+              }
+              if (under === null) {
+                const says = document.querySelector('meta[name=color-scheme]')?.content || getComputedStyle(root).colorScheme;
+                under = /dark/.test(says) && (wake.matches || !/light/.test(says));
+              }
+              if (!under) return false;
+              // And most of what is in view is dark too, not light boxes on a dark page.
+              let dark = 0, light = 0;
+              for (let x = 1; x < 6; x++) for (let y = 1; y < 8; y++) {
+                let el = document.elementFromPoint(innerWidth * x / 6, innerHeight * y / 8), s = null;
+                while (el && (s = shade(el)) === null) el = el.parentElement;
+                if (s === false) light++; else dark++;
+              }
+              return light * 4 <= dark;
+            } finally { for (const s of sheets) s.disabled = false; still.remove(); }
+          };
+          document.addEventListener('DOMContentLoaded', () => look(0));
+          window.addEventListener('load', () => { look(0); look(1500); });
+          // A page's own light and dark switch.
+          let waiting = 0;
+          const turned = new MutationObserver(() => { clearTimeout(waiting); waiting = setTimeout(() => look(0), 250); });
+          const names = ['class', 'style', 'theme', 'data-theme', 'data-mode', 'data-color-mode', 'data-color-scheme', 'data-bs-theme'];
+          const watch = () => { for (const el of [document.documentElement, document.body]) if (el) turned.observe(el, { attributes: true, attributeFilter: names }); };
+          if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
           // A checkbox or radio the page draws itself with a picture (a dark tick on its label's
           // ::before) that Dark Reader left as it was: inverted, so a ticked box stays visible on a
           // dark page (hopper#205). Dark Reader's own replacements (blob: or data:) are left alone.

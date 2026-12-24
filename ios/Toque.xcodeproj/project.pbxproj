@@ -745,7 +745,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\"; cp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp \"$PROJECT_DIR/../Resources/blocking/smart.js\" \"$to/\"\n\"$PROJECT_DIR/../scripts/ios-scriptlets.py\" \"$PROJECT_DIR/../Resources/blocking/scriptlets.js\" \"$to/scriptlets.js\"\ncp \"$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png\" \"$to/icon.png\"\n";
+			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\"; cp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp \"$PROJECT_DIR/../Resources/blocking/smart.js\" \"$PROJECT_DIR/../Resources/blocking/gaps.js\" \"$to/\"\n\"$PROJECT_DIR/../scripts/ios-scriptlets.py\" \"$PROJECT_DIR/../Resources/blocking/scriptlets.js\" \"$to/scriptlets.js\"\ncp \"$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png\" \"$to/icon.png\"\n";
 		};
 		FE6C4940E3892DC72933BDD0 = {
 			isa = XCBuildConfiguration;

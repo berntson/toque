@@ -10,6 +10,7 @@
   <div class="toolbar"><input type="search" id="q" placeholder="Search history" autofocus>
     <label class="meta"><input type="checkbox" id="mine"> Hide Claude's browsing</label></div>
   <div id="list"></div>
+  <div id="said"></div>
 </main>
 <script src="common.js"></script>
 <script>
@@ -20,6 +21,15 @@
     const rows = await call('history', q ? q.split(/\s+/) : [], { limit: '500' }, $('#mine').checked ? ['mine'] : []);
     if (mine !== latest) return;
     $('#count').textContent = rows.length === 500 ? '500 most recent' : rows.length + ' visits';
+    const read = q ? await call('history', q.split(/\s+/), { limit: '30' }, ['text']) : [];
+    if (mine !== latest) return;
+    const seen = new Set(rows.map((r) => r.url)), said = read.filter((r) => !seen.has(r.url));
+    $('#said').innerHTML = said.length ? `<section class="card"><h2>In the text of pages you read</h2>${said.map((r) => `
+      <div class="row"><div class="when">${ago(r.at)}</div>${badge(r.url)}
+        <div class="main"><div class="title"><a href="${link(r.url)}">${esc(r.title || r.url)}</a></div><div class="sub">${esc(r.passage)}</div></div>
+        <span class="actions"><button class="link" data-forget="${esc(r.url)}" title="Remove from history" aria-label="Remove from history">×</button></span>
+      </div>`).join('')}</section>` : '';
+    if (!rows.length && said.length) { $('#list').innerHTML = ''; return; }
     if (!rows.length) { $('#list').innerHTML = (q ? '<div class="empty">No matches</div>' : '<div class="empty">No history</div>'); return; }
     const groups = new Map();
     for (const r of rows) { const d = dayLabel(r.at); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(r); }
@@ -30,7 +40,7 @@
         <span class="actions"><button class="link" data-forget="${esc(r.url)}" title="Remove from history" aria-label="Remove from history">×</button></span>
       </div>`).join('')}</section>`).join('');
   }
-  $('#list').addEventListener('click', async (e) => {
+  $('main').addEventListener('click', async (e) => {
     const u = e.target.dataset.forget;
     if (u) { await call('history forget', [u], {}, ['apply']); draw(); }
   });

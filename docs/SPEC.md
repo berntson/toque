@@ -132,6 +132,8 @@ line, and Claude can work without stealing focus. In practice:
   that is asleep sends nothing. `scripts/install-keepalive.sh` installs the job (27 October 2026).
 - Each tab knows whose it is (`owner`: tabs `toque` opens are Claude's unless `--for user`), why it
   is open (`--note`) and which Claude session opened it (the CLI passes `CLAUDE_CODE_SESSION_ID`).
+  A tab Claude opened `--for user` is the user's from then on: Claude's next `open` goes in a window of
+  its own, unless `toque tab ID` picked that tab again (hopper#2427).
   `tabs` shows them, `tab ID --for/--note` changes them, `close --mine [--this-session]` clears
   Claude's leftovers. `--this-session` closes only the caller's session's tabs and is an error when the
   session is unknown (never matches session-less tabs). Bare `--mine` refuses, listing them, when tabs of
@@ -337,7 +339,7 @@ matching, Safari bookmark import (keyword searches and location permission built
   `::before`) that Dark Reader leaves as it is gets inverted, so a ticked box shows on a dark page.
 - **Pages load only what they use** (23 December 2026). Dark Reader goes into a page that is to be
   dark from its start, and into any other only when it turns dark; smart hiding only into pages with
-  rules that need it. The lists' rules that hide an ad's box apply to the page and not to the frames
+  rules that need it (closing ads' gaps, a small script, into every page blocking is on for). The lists' rules that hide an ad's box apply to the page and not to the frames
   in it (`load-context: top-frame`), apart from rules that name the frame's own address and the
   user's own; requests are blocked in frames as ever. WebKit went through those 55,000 rules for
   every frame: a page with 30 frames took 0.17 s and takes 0.04.
@@ -383,6 +385,18 @@ matching, Safari bookmark import (keyword searches and location permission built
   older visits go within the hour, only while a backup less than a day old exists, whoever made it
   (`Browser.scheduleBackups`); `toque history forget --older-than DAYS` does it by hand. Forgetting
   also takes the name of a site nothing else is kept about (no setting, note, adapter, bookmark or change).
+- **Searching the text of pages read** (`history.text`, off by default; hopper#490, 24 December 2026; `PageTexts.swift`,
+  `PageText.swift`). With it on, a page the user opens gives its text (its `main` when that says enough, else the body, at most
+  200,000 characters) four seconds after it loads, to `history-text.sqlite` in Toque's home: one row per address
+  (url, title, time, text compressed with zlib) and an FTS5 index that holds no copy of the text. Not kept: private windows,
+  Claude's browsing, pages with a visible password field, pages sent `Cache-Control: no-store`, and sites with the site key `text` at
+  `never`. The daily backup never holds the file, and Time Machine is told to skip it. `toque history WORDS --text` and
+  browser://history find pages with every word (each may be the start of one), newest first, with the passage. The text
+  follows the history: whenever visits are forgotten, a text with no visit of the user's left from within ten minutes of
+  it goes, and so does one not read for 366 days; its words leave the index at once (`secure-delete`) and the file is
+  overwritten (`secure_delete`, the log emptied). Turning the setting off stops keeping and deletes nothing.
+- **Leaving an m. address** (hopper#2481, 24 December 2026): the mobile version of a site is kept for the site without its `m.` or
+  `mobile.` label (`Store.desktopHost`), and Show the Desktop Version on such an address opens the same page on the site's own.
 - **Return in the address bar** opens the top hit or the site typed, or searches; an open tab that
   matches is offered but never what Return does (23 December 2026).
 - **Site settings changed in a private window** (`privacy.privateSites`, hopper#2467; zoom, dark pages,
@@ -416,19 +430,22 @@ four to compare; INTERFACE K12): `mac` (the default, as before: macOS's toolbar,
 address box); `safari` (Safari 26, and the look drawn in SwiftUI wherever it makes sense (1 November
 2026); `NSToolbar` stays the container, as in Safari, for the traffic lights, dragging and full
 screen. Sizes and shades are measured from Safari 26 (1 November 2026, light mode, in points):
-the buttons are macOS's own toolbar items, as Safari's are, so macOS 26 draws their glass (back and
+the buttons are macOS's own toolbar items, as Safari's are, so macOS 26 draws their glass. It does so only for an app built against its SDK, so
+`scripts/build.sh` records the SDK's version in the binary (`-platform_version`; hopper#1276) (back and
 forward one item of two, Safari's Back/Forward). Customize Toolbar… works and offers Safari's items
 that Toque has (Back/Forward, Share, New Tab, Show All Tabs, Start Page, History, Bookmarks, Zoom,
 Print, the lock, space and flexible space) and Toque's own (reload, bookmark star, key, dark,
 shield); the order, spaces included, is the `toolbar.safari` setting (default: Back/Forward,
 flexible space, address, flexible space, New Tab, Show All Tabs, lock; 2 November 2026).
 The address box is 36 tall
-and wears a SwiftUI capsule: glass on macOS 26, the site's icon or a globe at the left, reload or
+and sits in the one glass capsule macOS 26 puts behind a toolbar item (Toque draws its own, in SwiftUI, only on
+earlier systems and in the flat and clear looks: `AddressBox.onGlass`), the site's icon or a globe at the left, reload or
 stop at the right, hidden while typing and on the start page, Safari's blue ring while typing; the
 typing stays the AppKit field, with its suggestions and completion. The tabs stay macOS window
 tabs, but their bar is a SwiftUI strip laid over AppKit's (the private `NSTabBar`, found by class
-name, which cannot be hidden while there are tabs) and over a 10-point title-bar accessory that
-AppKit places above it, making up Safari's 38-point bar; both follow AppKit's showing and hiding of
+name, which cannot be hidden while there are tabs) and over a title-bar accessory that
+AppKit places above it, as tall as it takes to make up Safari's 38-point bar (measured from the bar's container: 2 points
+on macOS 26, 10 before); both follow AppKit's showing and hiding of
 its bar, so the page starts below them and a one-tab window has neither. In the strip: a grey
 capsule track 32 tall at the top, 8 in from each side (black at 7.5%); the selected tab a white
 capsule 1.5 in from the track with a hairline edge (12%) and a soft shadow; 16-point hairlines
@@ -487,15 +504,17 @@ needed so far. The plan was:
 
 ### M3: logins and form filling
 
-- **Logins** (done in M0, to finish): kept in a password manager (27 October 2026), never in Toque, per exact host, HTTPS only. Toque reaches it
+- **Logins** (done in M0, to finish): HTTPS only, kept in a password manager (27 October 2026), reached
   through a `PasswordProvider`, a bolt-on (23 December 2026; `docs/BOLT-ONS.md`, and `LoginStore.swift` has every
   request: list, save, forget, status, unlock, stay, lock, and `secret`, which a provider must answer only
-  for Toque.app and only while unlocked). With no provider there are no saved logins: no offers to save,
-  no strong passwords, and sites see no passkey support. One Touch ID unlocks every login for the password manager's period (30
+  for Toque.app and only while unlocked). With no bolt-on, Toque's own store in the Mac's keychain is the provider
+  (next item); "the password manager" below means whichever it is. One Touch ID unlocks every login for the password manager's period (30
   minutes by default); one-click sign-in, Lock Logins, Unlock Logins; any saved login open to
   `toque signin`, which fills while unlocked and otherwise asks Touch ID (only the system dialog; the
   window stays put). While locked, a login the user allowed once from a phone (an optional ability of the password manager) fills without Touch ID, chosen by its id even when other logins share its
-  username; `toque signin lNN` names one login by its ref (hopper#1971). Signing in sends the form as its submit button would; a form with none clicks
+  username; `toque signin lNN` names one login by its ref (hopper#1971). Logins that share a username are
+  never guessed between: the menu and the sheet show each with its name and site, and `signin USER` lists their refs (hopper#1288).
+  When the password manager is unlocked but gives no password, its own reason is shown (hopper#2289). Signing in sends the form as its submit button would; a form with none clicks
   the first link or button after the fields labelled just "Log in", "Sign in", "Continue" or the
   like, as a person would, since such a link often sets the sign-in action first (hopper#2027), and only then posts the bare form. A filled password is never sent as a GET (5 December 2026,
   hopper#2213, after one site's sign-in page put one in its address): while the sign-in is pressed, a form
@@ -575,7 +594,7 @@ needed so far. The plan was:
   Apple's three lowercase groups of six joined by hyphens: four groups of five joined by dots, from
   56 characters (both cases and 2–9, without 0 O o 1 I l), always holding a lowercase letter, a
   capital and a digit, about 116 bits; fewer groups when the field's `maxlength` is shorter.
-  `toque password new [USER] [--rules RULES] [--replace]` is Claude's route: the same save and
+  `toque password new [USER] [--rules RULES] [--field LOCATOR] [--replace]` (`--field`: the password field of a sign-up that looks like a sign-in, hopper#872) is Claude's route: the same save and
   fill without the sheet, saved `as: claude`, never submitting. Since 1 November 2026 (hopper#940,
   #941) the password manager makes the password (`generate`, in its `generate.style`, 32 random characters by
   default), meeting the field's `passwordrules` and RULES, the requirements Claude reads on the
@@ -584,8 +603,35 @@ needed so far. The plan was:
   asked. It refuses when USER already has a login for this exact host. Both routes save as a sign-up (`generated`), so the password manager updates only a login with this exact host; one for another host of the same site is a different account and the new password gets a login of its own (hopper#2088: one service's password once replaced another's on the same site). `--replace` replaces one that never
   signed in (a sign-up that refused the first password) or, since 3 November 2026, one that has:
   a password change or reset the user asked for in chat. The password manager keeps the old password in the login's history either way, so
-  it can be put back from the Passwords window's History (Show, Copy). To add: a Logins window (list, edit, delete), import from an Apple Passwords CSV export (then
-  delete the file), and two-factor codes from Passwords where a site shows a TOTP setup key.
+  it can be put back from the Passwords window's History (Show, Copy). To add: a Logins window (list, edit, delete), and two-factor codes from Passwords where a site shows a TOTP setup key.
+- **Logins in the Mac's keychain** (23 December 2026; `KeychainLogins.swift`, `SavedLogins.swift`). The default when no
+  password manager is connected. All logins are one generic-password item ("Toque Logins"), a JSON array, in the login
+  keychain, so a build with a new signature (ad hoc) brings one macOS question, not one per login. A scratch
+  `TOQUE_HOME` has its own item. `logins.json` in Toque's home (owner only) lists ids, hosts, usernames, titles and last use, never a
+  password; it is rewritten from the item at every change and is what `toque logins` reads. A failed read
+  throws, so it is never taken for an empty store and written over. The lock is Toque's: Touch ID or the Mac's password, 30 minutes,
+  `stay` up to a day; `secret` and `code` answer only while it is open. A login is offered on its own host, then with or without `www.`, then other hosts of the same
+  registered domain by macOS's public suffix list (`_CFHostIsDomainTopLevel`; without it, the exact host only). Saving updates the
+  site's login with that username, but a sign-up only this very host's; the last five replaced passwords are kept. Imported `otpauth://` codes fill as
+  two-factor codes. `generate` follows `passwordrules`. No passkeys, PIN linking or identity numbers.
+  File › Saved Logins… (`login.saved`, user only, left out of the menu when a password manager is connected): search, show, copy (cleared after 90
+  seconds, marked concealed), an earlier password, delete, CSV import (Apple Passwords, Chrome, Firefox; a login already here is
+  never changed) and export. Its window is left out of screenshots. `scripts/login-check.sh` checks the store.
+- **Changing a password** (hopper#942, 24 December 2026; `PasswordChange.swift`). `toque password change [USER | lNN]
+  [--rules RULES]`, only for a change the user asked for in chat, on a page with the current password and one or two fields for a new one:
+  `changeForm()` tells them apart by `autocomplete`, then by name, then as the first of three, and refuses rather than guess. The current password
+  comes behind the same Touch ID as a sign-in; the new one is made as `password new` makes it, saved over the old by the login's id
+  (its history keeps the old), and all fields are filled. Nothing is submitted and Claude sees neither. If the page
+  goes before they are filled, the old password is put back. `--undo` does that when the site refuses the new one
+  (the provider's `restore password`); the refused one stays in the history.
+- **Codes from email and texts** (hopper#1928, 24 December 2026; `MessageCodes.swift`, `MessageCodeMenu.swift`;
+  `logins.messageCodes`, on, but idle without a bolt-on). A bolt-on may give `MessageCodes.source` the last ten minutes'
+  messages; the core finds the code (four to eight digits, or two halves of three, nearest a word such as "code"; never an amount, a date, a
+  phone number or part of a link) and whether the message is this site's own (its name in the sender or the text). A message that
+  names its site in the `@example.com #123456` form is offered on that site only. The user's real click in an
+  empty code field offers up to three, each with its sender and age, and keeps looking for two minutes; a click on one
+  fills it and sends nothing. `toque signin code [fill] [--wait]` is Claude's way: it says who sent a code, never the code, and
+  fills only one that is the site's own. Messages are never kept or logged.
 - **Two-factor codes** (7 November 2026, hopper#585 and hopper#1309; `OneTimeCodes.swift`).
   After Toque fills a saved password, the next field asking for a one-time code on the same site
   (marked `one-time-code`, named for an otp, mfa or code, or six to eight one-digit boxes; empty and
@@ -669,7 +715,8 @@ needed so far. The plan was:
     keychain both need updating for the new signature); WebKit's WebAuthn then offers the system's
     passkeys. Then decide whether the shim
     steps aside (`logins.passkeys` off) or stays as the direct route to the password manager.
-- Apple Passwords itself stays closed to us: macOS offers its fill only to browsers Apple approves.
+- Apple Passwords itself stays closed to us (checked 23 December 2026, macOS 27): its helper runs only for browsers on a list in macOS or
+  with the entitlement `com.apple.developer.web-browser.public-key-credential`, which Apple gives organizations.
 
 ### M4: Claude (mostly built 18 October 2026)
 
@@ -721,7 +768,10 @@ raise SIGPIPE and quit the browser; a long `TOQUE_HOME` gave a socket path past 
   sheet would bring the window onto the screen, and becomes a sheet when the window is shown.
   While one waits the page runs no script, so commands that need the page fail at once and say
   so; closing the tab dismisses it.
-- **Files.** `toque upload PATH… ID` answers the next file panel; `toque downloads`,
+- **A page that stops answering** fails the command after half a minute, by name, and later ones in
+  seconds; other tabs go on (`Drive.call`). If the app itself stops for 15 seconds, it writes where its main thread was
+  to `hangs.log` in its folder (`HangWatch`).
+- **Files.** `toque upload PATH… ID` answers the next file panel, waiting 3 seconds for a slow one; `toque downloads`,
   `toque downloads wait` and `toque downloads cancel [ID]`; `toque download [URL]` saves a link or the page itself (an inline PDF)
   with the tab's cookies; `toque pdf PATH`.
 - **Gradual input** (26 October 2026, `Human.swift`). On request (`--human`) or always (`drive.human`): the pointer moves across
@@ -849,6 +899,10 @@ picks by the page's address. The code is `Sources/BrowserCore/Blocking/` and `Re
 - **Smart hiding** (`smart.js`): rules CSS cannot say, such as a box that contains "Sponsored"
   (`:has-text`, `:upward`, `:matches-css`, `:matches-path`, `:xpath`, `:remove`, `:style` and the rest),
   checked again as the page changes.
+- **Gaps** (`gaps.js`, 23 December 2026). Sites give an ad's box a fixed height, so a blocked ad left a hole. In the page's
+  main frame, a box named as an ad (a word of its id or class) at least 40 points high, with nothing in it but perhaps a label such as
+  "Advertisement", is closed, and so is what held only that; in a row or a grid only its height goes. It comes back if it
+  is filled. A box with words, a picture, a frame, a control, a background or a site's own component is left. Follows `blocking.cosmetic` and the lists' exceptions.
 - **Scriptlets** (`scriptlets.js`): 95 small scripts that disarm ad code, under uBlock's and AdGuard's names. A
   page gets only the ones its rules name. Those of the main frame are user scripts in the page's own
   world before its code, so a site's Content Security Policy cannot stop them.
@@ -983,8 +1037,11 @@ palette, which previews the level on the page while it is chosen).
 - Dark Reader (MIT) as a library: its "dynamic theme" analyses each page and generates dark
   styles. Injected at document start in every frame, in the app's own script world. Cross-site
   style sheets it needs are fetched by the app, since the isolated world cannot.
-- Follow the system appearance by default; a toolbar toggle; per-site on/off; keep a site's own
-  dark theme when it has one.
+- Follow the system appearance by default; a toolbar toggle; per-site on/off.
+- A page that is dark by itself keeps its own colours. Its real colours are read (Dark Reader's sheets off
+  for that moment, nothing drawn) once it has loaded, and when its own light and dark switch turns: dark if
+  what lies under the whole page is dark and at least four fifths of what is in view is. Otherwise Dark
+  Reader darkens it. A site turned on by hand (`toque dark on`) is darkened either way.
 - No white flash: dark background on the web view and the stylesheet injected before first paint.
 - Brightness, contrast and sepia as settings, like the extension.
 - Alternative if the library fights WebKit: load the Dark Reader extension itself (as in A above).
@@ -1047,7 +1104,8 @@ keystrokes go there; focus waits for `CGSSessionScreenIsLocked` and goes the mom
 
 ## Security
 
-- Logins: as in M3, in the password manager, which has its own security model.
+- Logins: as in M3, in the password manager, which has its own security model, or in the Mac's keychain. There macOS ties the item to
+  the app's signature, and Toque asks for Touch ID itself, so a changed Toque signed the same way could read it without asking.
 - The control socket is owner-only (0600 in a 0700 folder). Anything running as the user can use
   `toque`, as with Chrome's extension. A `toque` call waits at most two minutes for the app's
   reply (a command's own `--timeout` plus a minute; 15 minutes for commands that wait on purpose:
@@ -1117,7 +1175,7 @@ keystrokes go there; focus waits for `CGSSessionScreenIsLocked` and goes the mom
 ## Data
 
 `~/Library/Application Support/Toque/`: `settings.json` (JSONC), `browser.sqlite` (history,
-bookmarks, sites), `backups/`, compiled lists cache, `control.sock`. Logins in the password manager.
+bookmarks, sites), `logins.json` (sites and usernames, without a password manager), `backups/`, compiled lists cache, `control.sock`. Passwords in the keychain or the password manager.
 
 ### The database (schema 4, 31 October 2026, hopper#904)
 

@@ -7,6 +7,7 @@ First built on 23 December 2026. So far it has run only in Apple's simulator.
 ## What it does
 
 - **Tabs.** A grid of them, private tabs, reopen closed, a swipe along the bar for the next, a swipe up for all.
+  The page shrinks into its card there and grows out of the one picked (`TabZoom.swift`), as in Safari; with Reduce Motion it fades.
   They come back after iOS ends the app. A tab left alone gives its memory back and reloads when looked at.
 - **Ad blocking**, by the same engine and lists: requests, boxes, smart hiding and scriptlets. All the cases in
   `test/blocking` pass here as they do on the Mac. URLhaus is left out: it is half of all the rules, for
@@ -55,7 +56,8 @@ No history, cookies, logins or anything about signing in goes along (`Carry.swif
 scripts/build.sh            # the Mac side; its `toque` draws the icon
 scripts/ios.sh run          # build for the simulator, install, open
 scripts/ios-check.sh        # the checks, about 20 seconds
-scripts/ios.sh phone        # onto a connected iPhone; needs a developer team
+scripts/ios.sh phone        # onto a connected iPhone; needs a developer team, and its app group registered in Xcode once
+scripts/ios.sh phone --no-safari   # the same without the app group: everything but blocking in Safari
 ```
 
 `ios/Toque.xcodeproj` is written by `scripts/ios-project.py`: change that, not the project. New files in `ios/Toque`

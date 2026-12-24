@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Tall</title>
+<!-- For scripts/bugs-check.sh: 9,000 points tall, red at the very end; a notice covers its button. -->
+<style>body{margin:0;background:#fff}#end{position:absolute;top:8800px;height:200px;width:100%;background:rgb(255,0,0)}
+#notice{position:fixed;inset:0;background:rgba(0,0,0,.1)}</style>
+<button id="under" onclick="this.textContent='pressed'">Under</button><div id="end"></div>
+<div id="notice" role="dialog" aria-label="Terms of use"><p>Please read this first.</p></div>
+<script>if (location.search === '?late') { notice.remove(); under.onclick = () => setTimeout(() => { const i = document.createElement('input'); i.type = 'file'; i.onchange = () => { under.textContent = 'took ' + i.files[0].name; }; i.click(); }, 900); }
+if (location.search === '?never') { notice.remove(); }
+if (location.search === '?stuck') setTimeout(() => { for (;;); }, 1500);</script>

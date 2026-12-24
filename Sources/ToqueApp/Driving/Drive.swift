@@ -89,10 +89,27 @@ enum Drive {
     static func call(_ t: Tab, _ body: String, _ args: [String: Any] = [:], frame: WKFrameInfo? = nil,
                      world: WKContentWorld = .defaultClient) async throws -> Any? {
         if let d = t.dialog { throw dialogWaiting(d) }
+        if t.unanswered {
+            guard await answers(t, frame, world, within: 3) else { throw silent }
+            t.unanswered = false
+        }
         return try await withCheckedThrowingContinuation { c in
             var done = false
             let finish: (Result<Any?, Error>) -> Void = { r in if !done { done = true; c.resume(with: r) } }
             let id = UUID()
+            // A script may take its time, but a page that runs no script at all is stuck, and the
+            // command would wait for it until `toque` gave up (hopper#2169, hopper#1239).
+            Task { @MainActor in
+                while true {
+                    for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(500)); if done { return } }
+                    if t.dialog == nil, !(await answers(t, frame, world, within: 20)), !done, t.dialog == nil {
+                        t.unanswered = true
+                        t.dialogWatchers[id] = nil
+                        finish(.failure(silent))
+                        return
+                    }
+                }
+            }
             t.dialogWatchers[id] = { finish(.failure(dialogWaiting($0))) }
             Task { @MainActor in
                 defer { t.dialogWatchers[id] = nil }
@@ -105,6 +122,21 @@ enum Drive {
                     finish(.failure(error))
                 }
             }
+        }
+    }
+
+    static let silent = CoreError("the page is not answering (busy or stuck). `\(Brand.cli) reload` or `\(Brand.cli) close` it; other tabs still work")
+
+    /// Whether the page (or frame) runs a script at all within `seconds`. An error is an answer too.
+    static func answers(_ t: Tab, _ frame: WKFrameInfo?, _ world: WKContentWorld, within seconds: Double) async -> Bool {
+        await withCheckedContinuation { c in
+            var done = false
+            let finish: (Bool) -> Void = { r in if !done { done = true; c.resume(returning: r) } }
+            Task { @MainActor in
+                _ = try? await t.webView.callAsyncJavaScript("return 1", arguments: [:], in: frame, contentWorld: world)
+                finish(true)
+            }
+            Task { @MainActor in try? await Task.sleep(for: .seconds(seconds)); finish(false) }
         }
     }
 
@@ -143,7 +175,12 @@ enum Drive {
         guard t.webView.responds(to: sel) else { throw CoreError("this WebKit has no frame tree (_frames:); frames are not available") }
         typealias Fn = @convention(c) (AnyObject, Selector, @escaping @convention(block) (AnyObject?) -> Void) -> Void
         let fn = unsafeBitCast(t.webView.method(for: sel), to: Fn.self)
-        let root: AnyObject? = await withCheckedContinuation { c in fn(t.webView, sel) { node in c.resume(returning: node) } }
+        let root: AnyObject? = await withCheckedContinuation { c in
+            var done = false
+            let finish: (AnyObject?) -> Void = { n in if !done { done = true; c.resume(returning: n) } }
+            fn(t.webView, sel) { node in finish(node) }
+            Task { @MainActor in try? await Task.sleep(for: .seconds(10)); finish(nil) }
+        }
         guard let root else { return [] }
         var out: [Frame] = []
         func walk(_ node: AnyObject, parent: Int?, index: Int, depth: Int) {

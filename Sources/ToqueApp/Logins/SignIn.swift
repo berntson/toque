@@ -3,14 +3,14 @@ import BrowserCore
 import WebKit
 
 // Sign-in sheet. Apple Passwords will not fill a third-party WebKit app (docs/SPEC.md, M3), so the browser
-// keeps its own logins (LoginStore in the core). The key button opens this sheet: pick a saved login
+// has its own logins (LoginStore in the core). The key button opens this sheet: pick a saved login
 // for this exact site (Touch ID), or type one and optionally remember it. Fill copies it into the
 // page's form. Only the user can open the sheet (its commands are guiOnly). Claude may ask for any
 // saved login with `toque signin`, which fills at once while the password manager is unlocked and otherwise asks
 // for Touch ID (27 October 2026; before, it asked every time).
 
 enum SignInChoice {
-    case saved(user: String, submit: Bool)
+    case saved(LoginStore.Choice, submit: Bool)
     case typed(user: String, pass: String, remember: Bool, submit: Bool)
 }
 
@@ -25,13 +25,26 @@ enum Unlock {
         if duration == nil && isUnlocked { return true }
         return await Task.detached { LoginStore.unlock(reason: reason, duration: duration) }.value
     }
+
+    /// A saved login's password, off the main thread: the password manager may be asking the user something first.
+    static func secret(host: String, user: String, id: Int? = nil, byUser: Bool = false) async throws -> String {
+        try await Task.detached { try LoginStore.secret(host: host, user: user, id: id, byUser: byUser) }.value
+    }
+
+    /// Why a fill did not happen, for the window's subtitle.
+    static func why(_ e: Error) -> String {
+        let m = (e as? CoreError)?.message ?? "\(e)"
+        return m == "locked" ? "Not unlocked" : m.prefix(1).uppercased() + m.dropFirst()
+    }
 }
 
 @MainActor
 final class SignInSheet: NSObject {
     let panel: NSPanel
     private let host: String
-    private let saved: [String]
+    private let saved: [LoginStore.Choice]
+    /// The one login this site could sign in with by itself.
+    private let single: String?
     private let picker = NSPopUpButton()
     private let username = NSTextField()
     private let password = NSSecureTextField()
@@ -42,7 +55,8 @@ final class SignInSheet: NSObject {
 
     init(host: String, secure: Bool, onChoice: @escaping (SignInChoice) -> Void) {
         self.host = host
-        self.saved = secure ? LoginStore.accounts(host: host) : []
+        self.saved = secure ? LoginStore.choices(host: host) : []
+        self.single = secure ? LoginStore.autoAccount(host: host) : nil
         self.onChoice = onChoice
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 10), styleMask: [.titled, .docModalWindow],
                         backing: .buffered, defer: false)
@@ -62,7 +76,7 @@ final class SignInSheet: NSObject {
         note.textColor = secure ? .secondaryLabelColor : .systemRed
 
         picker.removeAllItems()
-        picker.addItems(withTitles: saved)
+        picker.addItems(withTitles: saved.map(\.title))
         if !saved.isEmpty { picker.menu?.addItem(.separator()) }
         picker.addItem(withTitle: "Another login…")
         picker.target = self
@@ -118,9 +132,9 @@ final class SignInSheet: NSObject {
         pickerChanged(nil)
     }
 
-    private var selectedSaved: String? {
-        guard !picker.isHidden, let t = picker.titleOfSelectedItem, saved.contains(t) else { return nil }
-        return t
+    private var selectedSaved: LoginStore.Choice? {
+        guard !picker.isHidden, let t = picker.titleOfSelectedItem else { return nil }
+        return saved.first { $0.title == t }
     }
 
     @objc private func pickerChanged(_ sender: Any?) {
@@ -128,8 +142,9 @@ final class SignInSheet: NSObject {
         username.isHidden = usingSaved
         password.isHidden = usingSaved
         remember.isHidden = usingSaved
-        forget.isHidden = !usingSaved
-        auto.isHidden = !usingSaved || saved.count != 1   // signs in by itself only with one login to choose
+        forget.isHidden = !usingSaved || selectedSaved?.label != nil   // by username, so not one of two that share it
+        // Signs in by itself only with one login to choose, as `autoSignIn` counts them (hopper#525).
+        auto.isHidden = !usingSaved || selectedSaved?.user.lowercased() != single?.lowercased()
         panel.initialFirstResponder = usingSaved ? picker : username
         panel.makeFirstResponder(usingSaved ? picker : username)
     }
@@ -145,7 +160,7 @@ final class SignInSheet: NSObject {
     @objc private func cancel(_ sender: Any?) { close() }
 
     @objc private func forget(_ sender: Any?) {
-        guard let user = selectedSaved else { return }
+        guard let user = selectedSaved?.user else { return }
         let alert = NSAlert()
         alert.messageText = "Forget the login for \(user) on \(host)?"
         alert.addButton(withTitle: "Forget")
@@ -160,7 +175,7 @@ final class SignInSheet: NSObject {
     }
 
     private func finish(submit: Bool) {
-        let choice: SignInChoice = selectedSaved.map { .saved(user: $0, submit: submit) }
+        let choice: SignInChoice = selectedSaved.map { .saved($0, submit: submit) }
             ?? .typed(user: username.stringValue, pass: password.stringValue, remember: remember.state == .on && remember.isEnabled && !remember.isHidden,
                       submit: submit)
         close()
@@ -180,9 +195,9 @@ extension Tab {
         let host = webView.url?.host()?.lowercased() ?? ""
         let secure = webView.url?.scheme == "https" && !host.isEmpty
         // Unlocked, one saved login for this site, no Shift: sign in straight away.
-        let saved = secure ? LoginStore.accounts(host: host) : []
+        let saved = secure ? LoginStore.choices(host: host) : []
         if Unlock.isUnlocked, saved.count == 1, !NSEvent.modifierFlags.contains(.shift) {
-            Task { await complete(.saved(user: saved[0], submit: true), host: host, secure: secure) }
+            Task { await complete(.saved(saved[0], submit: true), host: host, secure: secure) }
             return
         }
         let sheet = SignInSheet(host: host, secure: secure) { [weak self] choice in
@@ -202,12 +217,12 @@ extension Tab {
         // A typed login may go to a page without HTTPS, as the sheet warned; a saved one never does.
         let origin = "\(secure ? "https" : webView.url?.scheme ?? "http")://\(host)"
         switch choice {
-        case let .saved(user, submit):
-            guard await Unlock.check(reason: "fill your login for \(host)"), let pass = LoginStore.password(host: host, user: user, byUser: true) else {
-                window.subtitle = "Not unlocked"; return
-            }
+        case let .saved(login, submit):
+            guard await Unlock.check(reason: "fill your login for \(host)") else { window.subtitle = "Not unlocked"; return }
+            let pass: String
+            do { pass = try await Unlock.secret(host: host, user: login.user, id: login.label == nil ? nil : login.id, byUser: true) } catch { window.subtitle = Unlock.why(error); return }
             guard secureHost == host else { window.subtitle = Tab.pageChanged; return }
-            await fillLogin(user: user, pass: pass, submit: submit, on: "https://\(host)")
+            await fillLogin(user: login.user, pass: pass, id: login.label == nil ? nil : login.id, submit: submit, on: "https://\(host)")
         case let .typed(user, pass, remember, submit):
             if remember && secure && !user.isEmpty && !pass.isEmpty {
                 if !LoginStore.save(host: host, user: user, pass: pass) { window.subtitle = "\(LoginStore.name) didn't save it" }
@@ -216,13 +231,9 @@ extension Tab {
         }
     }
 
-    /// `toque signin [USER | lNN]`: Claude asks to use a saved login for this exact site. Fills at once
-    /// while the password manager is unlocked or holds this login allowed once from the phone, otherwise asks for
-    /// Touch ID; Claude gets back only the outcome. `lNN` names one login when several share a username.
-    func claudeSignIn(user: String?) async throws -> String {
-        guard let url = webView.url, url.scheme == "https", let host = url.host()?.lowercased() else {
-            throw CoreError("signin works only on an https page")
-        }
+    /// The saved login Claude's command means on `host`: the one named (a username, or lNN), else the only
+    /// one. Never a guess between two.
+    func chooseLogin(_ user: String?, host: String) throws -> (user: String, id: Int?) {
         let allowed = LoginStore.accounts(host: host)
         let chosen: String
         var pinned: Int?
@@ -232,6 +243,13 @@ extension Tab {
         } else if let user {
             guard allowed.contains(user) else { throw CoreError("no saved login for \(user) on \(host)") }
             chosen = user
+            // Two logins with this username have two passwords: never guess between them (hopper#1288).
+            let twins = LoginStore.offered(host: host).filter { $0.user.lowercased() == user.lowercased() }
+            if twins.count > 1 {
+                let own = twins.filter { $0.savedFor == host || host.hasSuffix("." + $0.savedFor) }
+                guard own.count == 1 else { throw CoreError("several logins for \(user) on \(host); name one: " + twins.map { "l\($0.id) (saved for \($0.savedFor))" }.joined(separator: ", ")) }
+                pinned = own[0].id
+            }
         } else if allowed.count == 1 {
             chosen = allowed[0]
         } else if allowed.isEmpty {
@@ -247,22 +265,38 @@ extension Tab {
                 throw CoreError("several logins on \(host); name one: " + offered.map { "l\($0.id) (\($0.user), saved for \($0.savedFor))" }.joined(separator: ", "))
             }
         }
+        return (chosen, pinned)
+    }
+
+    /// `toque signin [USER | lNN]`: Claude asks to use a saved login for this exact site. Fills at once
+    /// while the password manager is unlocked or holds this login allowed once from the phone, otherwise asks for
+    /// Touch ID; Claude gets back only the outcome. `lNN` names one login when several share a username.
+    func claudeSignIn(user: String?) async throws -> String {
+        guard let url = webView.url, url.scheme == "https", let host = url.host()?.lowercased() else {
+            throw CoreError("signin works only on an https page")
+        }
+        let (chosen, pinned) = try chooseLogin(user, host: host)
         // A login the user allowed once from a phone fills without Touch ID, even when other saved
         // logins share its username (hopper#1971).
         if !Unlock.isUnlocked, let held = LoginStore.heldOnce, pinned == nil || pinned == held,
            LoginStore.ids(host: host, user: chosen).contains(held) {
             window.subtitle = "Claude is signing in as \(chosen)"
-            guard let pass = LoginStore.password(id: held) else { throw CoreError("the login allowed once didn't answer") }
+            let pass: String
+            do { pass = try await Unlock.secret(host: host, user: chosen, id: held) } catch { throw CoreError("the login allowed once was not given: \((error as? CoreError)?.message ?? "\(error)")") }
             guard secureHost == host else { throw CoreError("the page changed; nothing filled") }
             return try signedIn("allowed once from the phone", as: chosen, said: await fillLogin(user: chosen, pass: pass, id: held, submit: true, on: "https://\(host)"))
         }
         // Only the Touch ID dialog appears (when locked); the window stays where it is, so the user can
         // approve from whatever app is in use.
         window.subtitle = "Claude is signing in as \(chosen)"
-        guard await Unlock.check(reason: "let Claude sign in to \(host) as \(chosen)"),
-              let pass = pinned.map({ LoginStore.password(id: $0) }) ?? LoginStore.password(host: host, user: chosen) else {
+        guard await Unlock.check(reason: "let Claude sign in to \(host) as \(chosen)") else {
             window.subtitle = "Declined"
             throw CoreError("locked, and the user did not approve")
+        }
+        let pass: String
+        do { pass = try await Unlock.secret(host: host, user: chosen, id: pinned) } catch {
+            window.subtitle = Unlock.why(error)
+            throw CoreError("\(LoginStore.name) is unlocked but gave no password: \((error as? CoreError)?.message ?? "\(error)")")
         }
         guard secureHost == host else { throw CoreError("the page changed; nothing filled") }
         return try signedIn("approved", as: chosen, said: await fillLogin(user: chosen, pass: pass, id: pinned, submit: true, on: "https://\(host)"))
@@ -291,7 +325,7 @@ extension Tab {
     func loginFormFrame(user: String? = nil, id: Int? = nil) async -> (found: Bool, frame: WKFrameInfo?) {
         let js = loginFormJS + "return !!(findLogin().password || findLogin().username);"
         func hasForm(_ frame: WKFrameInfo?) async -> Bool {
-            (try? await webView.callAsyncJavaScript(js, arguments: [:], in: frame, contentWorld: .defaultClient)) as? Bool == true
+            (try? await Drive.call(self, js, frame: frame)) as? Bool == true
         }
         if await hasForm(nil) { return (true, nil) }
         guard let top = secureHost else { return (false, nil) }
@@ -418,6 +452,7 @@ function findLogin() {
 // and its confirmation), or named for a new or chosen password. Never one marked current-password.
 function isNewPassword(e) {
   if (!e || e.tagName !== 'INPUT' || e.type !== 'password' || !visible(e) || idField(e)) return false;
+  if (e === globalThis.__toqueNew) return true;   // named by `toque password new --field`
   const ac = (e.autocomplete || '').toLowerCase();
   if (ac === 'new-password') return true;
   if (ac === 'current-password') return false;

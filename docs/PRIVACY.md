@@ -109,6 +109,14 @@ What could break under `private-safari`: sites that read a canvas or the screen 
 something (a security check, a drawing app, a page that sizes itself to the screen), and analytics that
 need `document.referrer`. Safari users meet the same, so sites generally cope.
 
+## What Toque keeps of the pages you read
+
+History keeps addresses, titles and times. With `history.text` on (it is off to begin with) Toque also keeps the text of pages, to
+search: on this Mac only, never sent anywhere, out of Toque's backups, and gone when the page leaves the history
+or after a year. It leaves out private windows, Claude's browsing, pages with a password field, and pages a site marks
+`no-store`, as banks and webmail usually do; a page that is private but not marked is kept, so set such a site to never:
+`toque site HOST text never`.
+
 ## Proposals for the user
 
 1. **Declined** (7 November 2026: it can break sites; `protected` instead).

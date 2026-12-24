@@ -95,6 +95,18 @@ hidden("matches-media", "localhost###SEC p:matches-media((min-width: 1px))", '<p
 hidden("style with a step", "localhost#$?##SEC p:contains(x) { opacity: 0.2 !important; }", '<p class="T">x</p>', "0.2", "getComputedStyle(e).opacity")
 hidden("comma in a step", "localhost###SEC p:has-text(one, two)", '<p class="T">one, two</p>')
 hidden("two selectors, one smart", "localhost###SEC .zzz, #SEC p:has-text(x)".replace("SEC", "SEC"), '<p class="T">x</p>')
+box = "style='height:250px;width:300px'"
+hidden("gap, named box with nothing in it", None, f'<div class="T RC3-AD RC3-AD-INLINE-1" {box}></div>')
+hidden("gap, camel case and a label", None, f'<div id="topAdSlot" class="T" {box}><span>Advertisement</span></div>')
+hidden("gap, what held only that", None, f'<div class="T" style="padding:12px"><div class="ad-wrapper" {box}></div></div>')
+hidden("gap, in a row only the height goes", None, f'<div style="display:flex;align-items:start"><div class="T ad-rail" {box}></div><p>news</p></div>', "0 300", "e.offsetHeight + ' ' + e.offsetWidth")
+hidden("gap, words left", None, f'<div class="T ad-box" {box}>Read this</div>', False)
+hidden("gap, a picture left", None, f'<div class="T ad-box" {box}><svg width="50" height="50"></svg></div>', False)
+hidden("gap, a site's component left", None, f'<div class="T ad-box" {box}><x-player style="display:block;height:90px"></x-player></div>', False)
+hidden("gap, other names left", None, f'<div class="T header loading shadow-lg gradient" {box}></div>', False)
+hidden("gap, small box left", None, '<div class="T ad-box" style="height:20px;width:300px"></div>', False)
+html.append(f'<div id="fill77" class="ad-slot" {box}></div>')
+script("gap, comes back when filled", None, "const e = document.getElementById('fill77'), g = () => getComputedStyle(e).display; const a = g(); e.append('late words'); await wait(1500); return a + ' ' + g();", "none block")
 rules += ["@@||localhost/other$document", "@@||localhost/other$elemhide", "@@||example.com^$document"]   # one page's exceptions are not the site's
 rules.append("localhost##.late:has-text(Ad)")
 script("a box added later", None, "const p = document.createElement('p'); p.className = 'late'; p.textContent = 'Ad'; document.body.append(p); await wait(400); return getComputedStyle(p).display;", "none")

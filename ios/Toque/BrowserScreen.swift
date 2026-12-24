@@ -6,19 +6,36 @@ import WebKit
 
 struct BrowserScreen: View {
     @Environment(Phone.self) private var phone
+    @Environment(\.accessibilityReduceMotion) private var still
+    // The way between the page and the tab view (TabZoom.swift).
+    @State private var cards = Cards()
+    @State private var grid = false      // the tab view is there, behind the page or alone
+    @State private var landed = false    // the page is in its card, which shows a picture of it
+    @State private var flying = false    // the page's picture stands in for it
+    @State private var at = 0.0
+    @State private var card = CGRect.zero
+    @State private var fades = false
+    @State private var cover: UIImage?   // that picture, which stays until a page loaded again has drawn
+    @State private var moving: Task<Void, Never>?
+    @State private var screen = CGSize.zero
+    @State private var insets = EdgeInsets()
 
     var body: some View {
         @Bindable var phone = phone
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            if let t = phone.tab { page(t).id(t.id) }
+            if grid { TabsScreen(cards: cards, away: landed ? nil : phone.selected) }
+            if let t = phone.tab {
+                page(t).id(t.id).opacity(landed ? 0 : 1).allowsHitTesting(!grid).accessibilityHidden(grid)
+            }
         }
+        .onChange(of: phone.screen == .tabs) { _, open in move(toGrid: open) }
         .overlay(alignment: .top) { if let m = phone.message { Note(text: m) } }
         .overlay { if phone.editing { SearchScreen().transition(.opacity) } }
         .animation(.snappy(duration: 0.2), value: phone.editing)
-        .sheet(item: $phone.screen) { s in
+        .sheet(item: Binding { phone.screen == .tabs ? nil : phone.screen } set: { if phone.screen != .tabs || $0 != nil { phone.screen = $0 } }) { s in
             switch s {
-            case .tabs: TabsScreen()
+            case .tabs: EmptyView()
             case .bookmarks: BookmarksScreen()
             case .history: HistoryScreen()
             case .downloads: DownloadsScreen()
@@ -33,21 +50,78 @@ struct BrowserScreen: View {
     }
 
     @ViewBuilder private func page(_ t: PhoneTab) -> some View {
-        Group {
-            if let f = t.failure { FailureView(failure: f, retry: t.reload) }
-            else if t.url == nil { StartView() }
-            else if let w = t.web { PageView(web: w).ignoresSafeArea() }
+        ZStack {
+            // The page itself never moves: a web view that does loses its place under the clock.
+            if t.failure == nil, t.url != nil, let w = t.web { PageView(web: w, away: landed).ignoresSafeArea().opacity(flying ? 0 : 1) }
+            if t.failure != nil || t.url == nil {
+                Group { if let f = t.failure { FailureView(failure: f, retry: t.reload) } else { StartView() } }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { if flying { Color(.systemBackground).ignoresSafeArea() } }
+                    .modifier(Shrink(at: at, card: card, screen: screen, insets: insets, fades: fades, melts: true))
+            } else if flying || cover != nil {
+                Color(.systemBackground).overlay(alignment: .top) { if let cover { Image(uiImage: cover).resizable().scaledToFill() } }
+                    .modifier(Shrink(at: at, card: card, screen: screen, insets: EdgeInsets(), fades: fades, melts: cover == nil))
+                    .ignoresSafeArea().allowsHitTesting(false)
+            }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Bar(tab: t).ignoresSafeArea(.keyboard) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Bar(tab: t).ignoresSafeArea(.keyboard).opacity(1 - min(1, at * 2)) }
         .ignoresSafeArea(.keyboard)
         .modifier(Questions(tab: t))
+    }
+
+    private func move(toGrid: Bool) {
+        moving?.cancel()
+        moving = Task {
+            guard let t = phone.tab else { return }
+            if let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
+                screen = w.bounds.size
+                insets = EdgeInsets(top: w.safeAreaInsets.top, leading: w.safeAreaInsets.left, bottom: 0, trailing: 0)
+            }
+            if toGrid, !flying {
+                // The picture first, over the page: what is laid out behind it can shift the page for a moment.
+                if t.failure == nil { t.snap() }
+                cover = t.url == nil ? nil : t.picture
+                flying = true
+            }
+            if toGrid { grid = true }
+            // The card must be laid out, and scrolled to, before the page can go there.
+            var f = cards.frames[t.id]
+            for i in 0..<10 where toGrid || f == nil {
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+                let now = cards.frames[t.id]
+                if i > 1, now != nil, now == f { break }
+                f = now
+            }
+            card = f ?? .zero
+            fades = still || f == nil
+            cover = t.url == nil ? nil : t.picture
+            flying = true
+            landed = false
+            // One frame with the picture in place, so that nothing is ever empty.
+            try? await Task.sleep(for: .milliseconds(16))
+            if Task.isCancelled { return }
+            withAnimation(fades ? .easeInOut(duration: 0.2) : toGrid ? .spring(duration: 0.4, bounce: 0.1) : .spring(duration: 0.38, bounce: 0)) { at = toGrid ? 1 : 0 }
+            try? await Task.sleep(for: .milliseconds(fades ? 220 : 480))
+            if Task.isCancelled { return }
+            if toGrid { landed = true; return }
+            flying = false; grid = false; cards.frames = [:]
+            // The picture goes once the page has something to show, or in any case soon.
+            if let w = t.woken, w.timeIntervalSinceNow > -2 {
+                for _ in 0..<15 where t.loading && t.progress < 0.6 { try? await Task.sleep(for: .milliseconds(100)) }
+            }
+            if Task.isCancelled { return }
+            withAnimation(.easeOut(duration: 0.12)) { cover = nil }
+        }
     }
 }
 
 struct PageView: UIViewRepresentable {
     let web: WKWebView
+    /// Behind the tab view, where VoiceOver must not read it.
+    var away = false
     func makeUIView(context: Context) -> WKWebView { web }
-    func updateUIView(_ w: WKWebView, context: Context) {}
+    func updateUIView(_ w: WKWebView, context: Context) { w.isHidden = away }
 }
 
 /// A short word from the app, gone by itself.
@@ -100,7 +174,7 @@ struct Bar: View {
                             .contextMenu { places(tab.web?.backForwardList.backList.reversed() ?? []) }
                     }
                     address
-                    round("Tabs", "square.on.square") { tab.snap(); phone.screen = .tabs }
+                    round("Tabs", "square.on.square") { phone.screen = .tabs }
                         .overlay(alignment: .topTrailing) { if tab.isPrivate { Image(systemName: "hand.raised.fill").font(.system(size: 9)).padding(9) } }
                         .contextMenu { newTabs }
                     more
@@ -147,7 +221,7 @@ struct Bar: View {
             .onChanged { pulled = abs($0.translation.width) > abs($0.translation.height) ? $0.translation.width / 3 : 0 }
             .onEnded { g in
                 withAnimation(.snappy) { pulled = 0 }
-                if g.translation.height < -40, abs(g.translation.width) < 60 { tab.snap(); phone.screen = .tabs }
+                if g.translation.height < -40, abs(g.translation.width) < 60 { phone.screen = .tabs }
                 else if abs(g.translation.width) > 70 { phone.step(g.translation.width < 0 ? 1 : -1) }
             })
     }

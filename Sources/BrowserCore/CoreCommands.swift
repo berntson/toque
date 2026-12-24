@@ -112,6 +112,17 @@ public enum CoreCommands {
                 guard let d = Double(s) else { throw CoreError("--since is a number of days, not \(s)") }
                 return d
             }
+            if a.flags.contains("text") || a.options["text"] != nil {   // `history --text WORDS` too
+                let words = ([a.options["text"]].compactMap { $0 } + a.positional).joined(separator: " ")
+                guard !words.isEmpty else { throw CoreError("history --text needs words to look for") }
+                guard FileManager.default.fileExists(atPath: PageTexts.file.path) else {
+                    return Reply([[String: Any]](), "No page's text is kept: it is while the history.text setting is on.")
+                }
+                let found = try PageTexts().search(words, limit: a.int("limit", 30), sinceDays: days)
+                return Reply(found, found.isEmpty ? "No page you read says that." : found.map { r in
+                    "\(ago(r["at"] as? Double ?? 0).padding(toLength: 11, withPad: " ", startingAt: 0)) \(title(r))\n             \(r["url"] ?? "")\n             \(r["passage"] ?? "")"
+                }.joined(separator: "\n"))
+            }
             let rows = try store().history(query: a.positional.joined(separator: " "), limit: a.int("limit", 30),
                                            sinceDays: days, includeClaude: !a.flags.contains("mine"))
             return Reply(rows, rows.isEmpty ? "No history." : rows.map { r in

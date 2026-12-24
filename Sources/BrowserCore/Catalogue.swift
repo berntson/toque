@@ -98,7 +98,9 @@ public enum Catalogue {
         live("dialog", "dialog [accept|dismiss] [TEXT]", "Show the page's waiting alert, confirm or prompt, or answer it."),
         live("signin", "signin [USER | lNN]", "Ask the user (Touch ID) to sign in with a saved login for this site, or use the login allowed once from the user's phone; lNN names one login when several share a username. Claude never sees the password."),
         live("pin", "pin [lNN]", "Fill this page's PIN field, or its row of one-digit boxes, with a PIN saved in the password manager for this site (a login named with the word PIN, linked to the site by the user), after Touch ID unless logins are unlocked, or the login allowed once from the user's phone; lNN names one when several. Claude never sees it; never submits."),
-        live("password new", "password new [USER] [--rules RULES] [--replace]", "Fill this page's new-password field (a sign-up) with a strong password made by the password manager, saved there for USER first (default: the email or username on the page). It meets the field's passwordrules and RULES, the requirements read on the page in passwordrules form (\"minlength: 12; required: lower; required: upper; required: digit; required: [!#$%*@?];\"). Claude never sees it; never replaces a saved login without --replace, which replaces one that never signed in (a sign-up that refused it) or one that has (a password change or reset the user asked for), the old password kept in its history; never submits.", writes: true),
+        live("password new", "password new [USER] [--rules RULES] [--field LOCATOR] [--replace]", "Fill this page's new-password field (a sign-up) with a strong password made by the password manager, saved there for USER first (default: the email or username on the page). It meets the field's passwordrules and RULES, the requirements read on the page in passwordrules form (\"minlength: 12; required: lower; required: upper; required: digit; required: [!#$%*@?];\"). --field: the password field, on a sign-up that looks like a sign-in. Claude never sees it; never replaces a saved login without --replace, which replaces one that never signed in (a sign-up that refused it) or one that has (a password change or reset the user asked for), the old password kept in its history; never submits.", writes: true),
+        live("password change", "password change [USER | lNN] [--rules RULES] [--undo]", "On a site's change-password page: fill the current password (Touch ID), make a new one, save it over the old and fill it in. Only for a change the user asked for; Claude sees neither, and nothing is submitted. --undo: the site refused it, so the old password is the saved one again."),
+        live("signin code", "signin code [fill] [--wait] [--timeout SECONDS]", "Whether a sign-in code for this site has come by email or text in the last ten minutes, and from whom; `fill` puts it in the page's code field, never submitting. --wait: look until one comes (a minute, or --timeout)."),
         live("wall", "wall [add|remove [TAB]|sound TAB|close]", "The video wall: up to four tabs' videos in one window (only the video shows; one has the sound). add takes this tab (or --tab N); with no word, lists what is there."),
         live("dark", "dark [on|off|auto] [--brightness N] [--contrast N] [--sepia N] [--reset]",
              "Dark pages for this site: on, off or following the setting, and its own brightness, contrast and sepia (a number, or `default`; --reset clears all three).", writes: true),
@@ -118,7 +120,7 @@ public enum Catalogue {
         live("quit", "quit", "Quit the app (the session is saved)."),
 
         // Data (works with the app closed).
-        data("history", "history [WORDS] [--limit N] [--since DAYS] [--mine]", "Visits, newest first (--mine leaves out Claude's)."),
+        data("history", "history [WORDS] [--limit N] [--since DAYS] [--mine] [--text]", "Visits, newest first (--mine leaves out Claude's). --text: pages the user read whose text has all the words, with the passage (kept when history.text is on)."),
         data("history forget", "history forget [URL] [--host H] [--since HOURS] [--older-than DAYS] [--all] [--apply]", "Delete visits by page, site (--host, with its subdomains), age or all (previews unless --apply); pages left with no visit or bookmark go too, and bookmarks, site settings and notes stay.", writes: true),
         data("history import", "history import chrome [--apply]", "Import Chrome's history (previews unless --apply).", writes: true),
         data("suggest", "suggest TEXT", "What the address bar would suggest for TEXT."),
@@ -219,6 +221,7 @@ public enum SiteSettings {
         ("dark.sepia", [], "Dark pages sepia here (0–100)."),
         ("block", ["on", "off"], "Ad blocking here."),
         ("agentfiles", ["allow", "block"], "Files the site writes for AI agents (llms.txt, agents.txt) in Claude's tabs (unset: the agents.ignoreFiles setting)."),
+        ("text", ["keep", "never"], "Whether the text of pages read here is kept for searching history (unset: the history.text setting)."),
         ("popups", ["allow", "block"], "Pop-ups that open without a click."),
         ("camera", ["allow", "deny", "ask"], "Camera access (asked the first time if unset or ask)."),
         ("microphone", ["allow", "deny", "ask"], "Microphone access (asked the first time if unset or ask)."),

@@ -37,7 +37,8 @@ extension Tab {
         let js = rightPageJS + loginFormJS + """
             const all = [...document.querySelectorAll('input[type=password]')].filter(visible);
             const marked = all.filter(e => (e.autocomplete || '').toLowerCase() === 'new-password');
-            const targets = marked.length ? marked : all.filter(isNewPassword);
+            const named = globalThis.__toqueNew;
+            const targets = named && all.includes(named) ? [named] : marked.length ? marked : all.filter(isNewPassword);
             const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
             secret(targets);
             for (const e of targets) {
@@ -47,6 +48,7 @@ extension Tab {
               e.dispatchEvent(new Event('change', { bubbles: true }));
               e.blur();
             }
+            globalThis.__toqueNew = null;
             return targets.length;
             """
         return (try? await webView.callAsyncJavaScript(js, arguments: ["pass": pass, "origin": "https://\(host)"], contentWorld: .defaultClient)) as? Int ?? 0
@@ -85,17 +87,28 @@ extension Tab {
     /// password, hopper#941) or, since 3 November 2026, one that has (a password change or reset
     /// the user asked for in chat).
     /// Either way the password manager keeps the old password in the login's history, so it can be put back.
-    func claudeStrongPassword(user given: String?, rules given2: String? = nil, replace: Bool = false) async throws -> String {
+    func claudeStrongPassword(user given: String?, rules given2: String? = nil, field: String? = nil, replace: Bool = false) async throws -> String {
         guard let url = webView.url, url.scheme == "https", let host = url.host()?.lowercased() else {
             throw CoreError("password new works only on an https page")
         }
+        // --field: a sign-up drawn as a plain login form, where nothing marks the password as new (hopper#872).
+        _ = try await Drive.call(self, Locate.library + """
+
+            globalThis.__toqueNew = null;
+            if (!loc) return 1;
+            const e = __toque.one(loc, '');
+            if (e.tagName !== 'INPUT' || e.type !== 'password') throw new Error(loc + ' is not a password field');
+            if (e.value) throw new Error(loc + ' is already filled in');
+            globalThis.__toqueNew = e;
+            return 1;
+            """, ["loc": field ?? ""])
         let probe = loginFormJS + """
-            const e = [...document.querySelectorAll('input[type=password]')].find(isNewPassword);
+            const e = [...document.querySelectorAll('input[type=password]')].find((x) => globalThis.__toqueNew ? x === globalThis.__toqueNew && isNewPassword(x) : isNewPassword(x));
             return e ? [e.maxLength > 0 ? e.maxLength : 0, e.getAttribute('passwordrules') || ''] : [-1, ''];
             """
         let found = (try? await webView.callAsyncJavaScript(probe, arguments: [:], contentWorld: .defaultClient)) as? [Any] ?? []
         let max = found.first as? Int ?? -1
-        guard max >= 0 else { throw CoreError("no field for a new password on this page") }
+        guard max >= 0 else { throw CoreError("no field for a new password on this page; --field LOCATOR names one on a sign-up that looks like a sign-in") }
         let rules = [found.dropFirst().first as? String ?? "", given2 ?? ""].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
         var user = given?.trimmingCharacters(in: .whitespaces) ?? ""
         if user.isEmpty { user = await guessNewUser(host: host) ?? "" }

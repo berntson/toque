@@ -11,12 +11,16 @@ LOG="$SCRATCH/../build.log"
 mkdir -p "$SCRATCH"
 # TOQUE_BUILD_JOBS limits parallel compile jobs (e.g. 3 while many builds share the Mac).
 JOBS=(); [[ -n "${TOQUE_BUILD_JOBS:-}" ]] && JOBS=(-j "$TOQUE_BUILD_JOBS")
-if ! swift build -c release "${JOBS[@]}" --scratch-path "$SCRATCH" > "$LOG" 2>&1; then
+# Say which SDK it was built with: Swift Package Manager records the oldest system instead, and macOS
+# then draws the window's controls as they were before 2025 (hopper#1276). xcrun can't always say the version.
+SDK_VERSION="$(xcrun --show-sdk-version 2>/dev/null || plutil -extract Version raw "$(xcrun --show-sdk-path)/SDKSettings.plist")"
+SDK=(-Xlinker -platform_version -Xlinker macos -Xlinker 15.0 -Xlinker "$SDK_VERSION")
+if ! swift build -c release "${JOBS[@]}" "${SDK[@]}" --scratch-path "$SCRATCH" > "$LOG" 2>&1; then
   grep -E "error:|warning: unre" "$LOG" | grep -v "search path" | head -60
   echo "build failed (full log: $LOG)"
   exit 1
 fi
-BIN="$(swift build -c release --scratch-path "$SCRATCH" --show-bin-path)"
+BIN="$(swift build -c release "${SDK[@]}" --scratch-path "$SCRATCH" --show-bin-path)"
 
 APP="build-mac.noindex/Toque.app"
 rm -rf "$APP"
@@ -101,6 +105,6 @@ if [[ -n $TEAM_IDENTITY ]] || { [[ -n $IDENTITY ]] && security find-identity -p 
     --timestamp=none --sign "$IDENTITY" --identifier net.berntson.agent-browser "$APP"
 else
   echo "warning: no signing certificate; signing ad hoc"
-  codesign --force --deep --sign - --identifier net.berntson.agent-browser "$APP"
+  codesign --force --deep --options runtime --entitlements scripts/Toque.entitlements --sign - --identifier net.berntson.agent-browser "$APP"
 fi
 echo "built $APP and bin/toque"

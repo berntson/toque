@@ -19,7 +19,7 @@ final class PhoneContent: NSObject {
     @ObservationIgnored private var cleaner = URLCleaner(texts: [URLCleaner.builtIn])
     @ObservationIgnored private var inUse = Blocklists.active.map(\.id)
     @ObservationIgnored private var with = Set<ObjectIdentifier>()   // controllers that have the lists
-    @ObservationIgnored private lazy var darkReader = (try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("vendor/darkreader.js"), encoding: .utf8)) ?? ""
+    @ObservationIgnored private lazy var darkReader = PageScripts.darkLibrary((try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("vendor/darkreader.js"), encoding: .utf8)) ?? "")
     @ObservationIgnored private var fixed: [WKUserScript] = []
     @ObservationIgnored private static let session = URLSession(configuration: .ephemeral)
 

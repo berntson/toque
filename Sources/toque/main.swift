@@ -53,7 +53,7 @@ func send(_ request: [String: Any], to fd: Int32, timeout: Double = 120, optiona
         if ready == 0 {
             close(fd)
             if optional { return nil }
-            fail("\(Brand.name) has not answered in \(Int(timeout)) s (busy on a loaded Mac, or stuck). Try again; if it stays silent, `\(Brand.cli) relaunch` saves the windows and restarts it. \(Brand.env)_TIMEOUT=SECONDS waits longer.")
+            fail("\(Brand.name) has not answered in \(Int(timeout)) s (busy on a loaded Mac, or stuck). Try again; if it stays silent, `\(Brand.cli) relaunch` saves the windows and restarts it; what it was doing is in \(Paths.home.appendingPathComponent("hangs.log").path). \(Brand.env)_TIMEOUT=SECONDS waits longer.")
         }
         if ready < 0 { if errno == EINTR { continue } else { break } }
         let n = read(fd, &buf, buf.count)
@@ -158,6 +158,7 @@ func emit(_ text: String, out: String?) {
 #if BOLT_ONS
 BoltOns.install()
 #endif
+LoginStore.useKeychain()
 
 var argv = Array(CommandLine.arguments.dropFirst())
 if argv.isEmpty || ["-h", "--help"].contains(argv[0]) { argv = ["help"] }

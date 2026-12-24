@@ -58,7 +58,7 @@ something else, and what took longest to learn. Reasons behind decisions are in 
 | `BookmarkSearch`, `BookmarkSummary`, `LocalModel` | Search by meaning, and summaries, with Apple's on-device model |
 | `Extensions`, `Adapters`, `SiteSearch`, `HatList` | Scripts and commands added without a rebuild; sites' own search boxes; the icon's hats |
 | `AgentFiles` | Two guards on what a page can say to the agent |
-| `LoginStore`, `SignInRoutes`, `StrongPassword` | The seam a password manager plugs into; clicks to a sign-in page |
+| `LoginStore`, `KeychainLogins`, `SignInRoutes`, `StrongPassword` | The seam a password manager plugs into; logins in the Mac's keychain without one; clicks to a sign-in page |
 
 `Sources/ToqueApp/`, the app:
 
@@ -68,7 +68,7 @@ something else, and what took longest to learn. Reasons behind decisions are in 
 | `Window/` | `AddressBar`, `Suggest`, `OpenBox`; `WindowLook`, `SafariTabs`, `Look` (themes); `Chrome` (right-click menus, link under the mouse); `FindBar`; `LockButton` |
 | `Page/` | `Tab` (one web view and its answers to WebKit); `Content` (blocking, dark pages, styles); `Privacy`; `Downloads`; `Reader`; `VideoWall`; `Extras` (icons, pinned tabs, picture in picture, translation); `DisplayAwake`; `Lookup`; `CertificateChoice` |
 | `Driving/` | `Live` (dispatch) and `LiveScripts` (the snapshot); `React` (waiting, and what changed); `Locate` (Playwright-style locators); `Inspect` (`map`, `code`); `Fill` (whole forms); `Drive` (frames, console, cookies, emulation); `Network`; `Human` (gradual pointer and typing); `GhostKeeper` (invisible windows that count as visible) |
-| `Logins/` | `SignIn`, `Passwords`, `StrongPasswords`, `OneTimeCodes`, `PIN`, `IdentityFill`, `Passkeys`; `SessionCookies` and `KeepAlive` (staying signed in); `CryptoKey` |
+| `Logins/` | `SignIn`, `Passwords`, `StrongPasswords`, `PasswordChange`, `OneTimeCodes`, `MessageCodeMenu` (codes from email and texts), `PIN`, `IdentityFill`, `Passkeys`; `SessionCookies` and `KeepAlive` (staying signed in); `CryptoKey` |
 
 `ios/` is the iPhone app and its Safari extensions, over the same BrowserCore ([IPHONE.md](IPHONE.md)).
 
@@ -87,6 +87,7 @@ Roughly in order of how useful they are away from Toque:
 | **Locators and form filling** by what a person would read | `Locate.swift`, `Fill.swift` | plain JavaScript plus native clicks |
 | **One command table** for menu, keys, palette and command line | `UICommands.swift`, `Menus.swift` | nothing |
 | **An app a command line can drive**: a socket, JSON lines, exit codes | `Control.swift`, `Sources/toque` | `Catalogue`, `Core` |
+| **Saying where the app was when it hung**, hardened runtime and all | `HangWatch.swift` | `Paths` |
 | **Relaunch into a new build**, everything back in place: what makes building it with an agent pleasant | `Relaunch.swift` | the session code in `Browser` |
 | **Ad blocking in a WKWebView**, including what Safari's blockers can't do | `BrowserCore/Blocking/`, `Resources/blocking`, `Content.swift` | nothing |
 | **A password fill an agent can ask for and never see** | `LoginStore.swift`, `SignIn.swift` | your own provider |

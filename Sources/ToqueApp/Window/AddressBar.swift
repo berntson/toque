@@ -173,7 +173,7 @@ final class AddressBox: NSView {
 
     /// Its width in the toolbar, set by `Tab.fitAddress` as the window changes size.
     lazy var fit = widthAnchor.constraint(equalToConstant: AddressBox.natural)
-    /// 30 points; 36 in the Safari look, as Safari 26's field is.
+    /// 30 points; 36 in the Safari look and on the toolbar's glass, as Safari 26's field is.
     lazy var tall = heightAnchor.constraint(equalToConstant: 30)
     static let natural: CGFloat = 640, least: CGFloat = 240
 
@@ -186,9 +186,16 @@ final class AddressBox: NSView {
         trail.constant = -right
     }
 
-    /// The box's corner: a pill in Safari's look and the flat ones (Claude's controls), else 10.
+    /// Since macOS 26 the toolbar puts a glass capsule behind the box, as behind the buttons; the flat
+    /// looks take theirs off and draw their own field.
+    static var onGlass: Bool {
+        if #available(macOS 26.0, *) { return !WindowLook.current.themed }
+        return false
+    }
+
+    /// The box's corner: 10 on the older macOS toolbar, else a pill.
     private var radius: CGFloat {
-        WindowLook.current == .mac ? 10 : (bounds.height - 2) / 2
+        WindowLook.current == .mac && !AddressBox.onGlass ? 10 : (bounds.height - 2) / 2
     }
 
     init(field: AddressField) {
@@ -229,10 +236,10 @@ final class AddressBox: NSView {
         let themed = Look.field(dark: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
         let accent = themed?.accent ?? .controlAccentColor
         (isPrivate ? NSColor.systemIndigo.withAlphaComponent(0.28) : themed?.fill ?? .quaternaryLabelColor).setFill()
-        path.fill()
+        if !AddressBox.onGlass || isPrivate { path.fill() }
         path.lineWidth = focused ? 2 : 1
         (focused ? (themed?.accent ?? .keyboardFocusIndicatorColor) : themed?.edge ?? .separatorColor).setStroke()
-        path.stroke()
+        if !AddressBox.onGlass || focused { path.stroke() }
         bar.backgroundColor = accent.cgColor
     }
 

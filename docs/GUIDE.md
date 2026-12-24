@@ -12,8 +12,7 @@ ditto build-mac.noindex/Toque.app ~/Applications/Toque.app
 mkdir -p ~/.local/bin && ln -s "$PWD/bin/toque" ~/.local/bin/toque
 ```
 
-Saved logins need a password manager, connected with a small piece of Swift ([BOLT-ONS.md](BOLT-ONS.md)).
-Everything else works without one.
+Saved logins are kept in your Mac's keychain (File › Saved Logins…); you can import them from Apple Passwords.
 
 ## The basics
 
@@ -42,6 +41,9 @@ Remove takes all of one site's data away, which also signs you out there.
 
 History is kept for good unless Settings › General › Keep history for says otherwise. Older visits then
 go once a day, just after the daily backup, which still holds them for a while.
+
+To find a page by what it said, turn on Settings › General › Search the text of pages you read; the history page then
+also looks in the text of pages opened from then on ([PRIVACY.md](PRIVACY.md) says what is left out).
 
 ## New tabs
 

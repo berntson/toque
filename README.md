@@ -47,7 +47,8 @@ Toque blocks ads, trackers and cookie banners out of the box, with an engine of 
 have less to load. It takes the tracking codes off links, makes your browser harder to fingerprint, and keeps other
 sites' cookies out.
 
-There's no account and no telemetry. Your history and bookmarks are an ordinary database on your own Mac.
+There's no account and no telemetry. Your history and bookmarks are an ordinary database on your own Mac, and your
+saved passwords are in its keychain, behind Touch ID.
 
 ## Small, and built for speed
 

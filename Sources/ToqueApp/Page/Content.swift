@@ -39,7 +39,7 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
 
     func start() {
         let res = Bundle.main.resourceURL!.appendingPathComponent("vendor")
-        darkReader = (try? String(contentsOf: res.appendingPathComponent("darkreader.js"), encoding: .utf8)) ?? ""
+        darkReader = PageScripts.darkLibrary((try? String(contentsOf: res.appendingPathComponent("darkreader.js"), encoding: .utf8)) ?? "")
         buildStatic()
         buildSiteList()
         reloadBlocking()
@@ -141,7 +141,7 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
         if LoginStore.provider != nil {
             scripts.append(WKUserScript(source: loginWatchJS, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: loginsWorld))
         }
-        if LoginStore.provider != nil, Settings.bool("logins.passkeys") {
+        if LoginStore.provider?.keepsPasskeys == true, Settings.bool("logins.passkeys") {
             scripts.append(WKUserScript(source: passkeyShimJS, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
             scripts.append(WKUserScript(source: passkeyRelayJS, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: passkeysWorld))
         }

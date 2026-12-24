@@ -32,7 +32,7 @@ struct PendingLogin {
     let at: Date
 }
 
-let loginWatchJS = loginFormJS + #"""
+let loginWatchJS = loginFormJS + oneTimeCodeJS + #"""
 (() => {
   if (location.protocol !== 'https:') return;
   const post = (m) => { try { window.webkit.messageHandlers.logins.postMessage(m); } catch (e) {} };
@@ -68,6 +68,13 @@ let loginWatchJS = loginFormJS + #"""
   document.addEventListener('mousedown', (ev) => {
     if (!ev.isTrusted || ev.button !== 0) return;
     if (idField(ev.target)) { open = true; showId(ev.target); return; }
+    const code = ev.target.tagName === 'INPUT' ? codeField() : null;
+    if (code && code.includes(ev.target)) {
+      const r = code[0].getBoundingClientRect();
+      open = true;
+      post({ kind: 'code', x: r.left, y: r.top, width: r.width, height: r.height });
+      return;
+    }
     const e = field(ev.target);
     if (e) { open = true; show(e); } else if (open) { open = false; post({ kind: 'away' }); }
   }, true);
@@ -145,6 +152,10 @@ extension Tab {
             return
         }
         switch m["kind"] as? String {
+        case "code":
+            guard realInputJustNow, frame == nil, !pageHost.isEmpty else { return }
+            let n = { (k: String) in CGFloat((m[k] as? NSNumber)?.doubleValue ?? 0) }
+            codeFieldClicked(host: pageHost, field: CGRect(x: n("x"), y: n("y"), width: n("width"), height: n("height")))
         case "field":
             guard realInputJustNow, Settings.bool("logins.suggest"), case let host = pageHost, !host.isEmpty, signInSheet == nil else { return }
             let all = LoginStore.accounts(host: host)
@@ -183,6 +194,7 @@ extension Tab {
             if let (h, at) = quickFill, h == host, Date().timeIntervalSince(at) < 2 { return }   // Touch ID is up
             showLoginMenu(quickFill.map({ $0.0 == host && Date().timeIntervalSince($0.1) <= 30 }) == true ? all : saved, host: host, field: field)   // a second click: the one-click fill failed
         case "away":
+            codeWait += 1
             closeLoginMenu()
         case "user":
             guard realInputJustNow, case let host = pageHost, !host.isEmpty, let user = m["user"] as? String, !user.isEmpty else { return }
@@ -228,10 +240,6 @@ extension Tab {
     /// `strong`: the field takes a new password (up to that many characters), so the menu offers a strong one.
     func showLoginMenu(_ users: [String], host: String, field r: CGRect, strong: Int? = nil, passkeys: [[String: Any]] = []) {
         closeLoginMenu()
-        let v = webView, z = v.pageZoom
-        let y = Live.topInset(self) + r.maxY * z
-        let local = NSPoint(x: r.minX * z, y: v.isFlipped ? y : v.bounds.height - y)
-        let corner = window.convertPoint(toScreen: v.convert(local, to: nil))
         let onStrong: (() -> Void)? = strong.map { max in { [weak self] in
             guard let self else { return }
             self.closeLoginMenu()
@@ -242,13 +250,25 @@ extension Tab {
             self.closeLoginMenu()
             Task { await self.usePasskey(passkeys[i], ask: ask) }
         }
-        let menu = LoginMenu(users: users, unlocked: Unlock.isUnlocked, strong: onStrong,
+        // One row for each login, not each username: two may share one (hopper#1288).
+        let named = Set(users.map { $0.lowercased() }), rows = LoginStore.choices(host: host).filter { named.contains($0.user.lowercased()) }
+        let menu = LoginMenu(logins: rows, unlocked: Unlock.isUnlocked, strong: onStrong,
                              passkeys: passkeys.map(Tab.accountName), onPasskey: onPasskey) { [weak self] choice in
             guard let self else { return }
             self.closeLoginMenu()
-            if let user = choice { Task { await self.fillSaved(user, host: host) } }
+            if let c = choice { Task { await self.fillSaved(c.user, id: c.label == nil ? nil : c.id, host: host) } }
             else { self.showSignIn(nil) }
         }
+        place(menu, under: r)
+    }
+
+    /// Puts a menu under a field of the page, in place of any other.
+    func place(_ menu: LoginMenu, under r: CGRect) {
+        closeLoginMenu()
+        let v = webView, z = v.pageZoom
+        let y = Live.topInset(self) + r.maxY * z
+        let local = NSPoint(x: r.minX * z, y: v.isFlipped ? y : v.bounds.height - y)
+        let corner = window.convertPoint(toScreen: v.convert(local, to: nil))
         let width = min(max(r.width * z, 260), 380)
         let size = menu.fittingSize(width: width)
         menu.panel.setFrame(NSRect(x: corner.x, y: corner.y - size.height - 4, width: width, height: size.height), display: true)
@@ -267,17 +287,17 @@ extension Tab {
 
     /// Fills a saved login after Touch ID, and signs in when logins.oneClick is on.
     @discardableResult
-    private func fillSaved(_ user: String, host: String) async -> FillResult {
+    private func fillSaved(_ user: String, id: Int? = nil, host: String) async -> FillResult {
         // A username saved alone fills without Touch ID: there is no secret in it.
         var unlocked = !LoginStore.hasPassword(host: host, user: user)
         if !unlocked { unlocked = await Unlock.check(reason: "fill your login for \(host)") }
-        guard unlocked, let pass = LoginStore.password(host: host, user: user, byUser: true) else {
-            window.subtitle = "Not unlocked"; return .declined
-        }
+        guard unlocked else { window.subtitle = "Not unlocked"; return .declined }
+        let pass: String
+        do { pass = try await Unlock.secret(host: host, user: user, id: id, byUser: true) } catch { window.subtitle = Unlock.why(error); return .declined }
         guard secureHost == host else { window.subtitle = Tab.pageChanged; return .stale }
         // Sent only when the page asks to sign in: the same field confirms deleting an account.
         let sends = Settings.bool("logins.oneClick") ? await asksToSignIn(host: host, user: user) : false
-        let said = await fillLogin(user: user, pass: pass, submit: sends, on: "https://\(host)")
+        let said = await fillLogin(user: user, pass: pass, id: id, submit: sends, on: "https://\(host)")
         if sends, pass.isEmpty { Tab.userSent[host] = Date() }
         return said == Tab.pageChanged ? .stale : .filled
     }
@@ -344,9 +364,9 @@ extension Tab {
             Tab.autoTried[host] = (Date(), true, true)
             window.subtitle = "Not unlocked"; return
         }
-        guard secureHost == host, let pass = LoginStore.password(host: host, user: user) else {
-            window.subtitle = "The page changed; nothing filled"; return
-        }
+        let pass: String
+        do { pass = try await Unlock.secret(host: host, user: user) } catch { window.subtitle = Unlock.why(error); return }
+        guard secureHost == host else { window.subtitle = Tab.pageChanged; return }
         await fillLogin(user: user, pass: pass, submit: true, on: "https://\(host)")
     }
 
@@ -394,7 +414,8 @@ extension Tab {
             if found[0] { await fillLogin(user: user, pass: "", submit: false, on: "https://\(host)") }
             return
         }
-        if let pass = LoginStore.password(host: host, user: user) {
+        if let pass = await Task.detached(operation: { LoginStore.password(host: host, user: user) }).value {
+            guard secureHost == host else { return }
             await fillLogin(user: user, pass: pass, submit: false, on: "https://\(host)")
             return
         }
@@ -403,7 +424,7 @@ extension Tab {
         guard await Unlock.check(reason: "fill your login for \(host) as \(user)") else {
             Tab.loadFilled[host] = (Date(), true); return
         }
-        guard secureHost == host, let pass = LoginStore.password(host: host, user: user) else { return }
+        guard let pass = try? await Unlock.secret(host: host, user: user), secureHost == host else { return }
         await fillLogin(user: user, pass: pass, submit: false, on: "https://\(host)")
     }
 
@@ -493,7 +514,7 @@ extension Tab {
     }
 }
 
-/// Saved logins under a login field: one row per username, then "Other Login…" (the sheet).
+/// Saved logins under a login field: one row each, then "Other Login…" (the sheet).
 @MainActor
 final class LoginMenu: NSObject {
     let panel: NSPanel
@@ -501,11 +522,16 @@ final class LoginMenu: NSObject {
 
     /// Identity numbers under a field that asks for one: one row each, nothing else (IdentityFill.swift).
     convenience init(identities: [String], onPick: @escaping (Int) -> Void) {
-        self.init(users: [], unlocked: false, identities: identities, onIdentity: onPick) { _ in }
+        self.init(logins: [], unlocked: false, identities: identities, onIdentity: onPick) { _ in }
     }
 
-    init(users: [String], unlocked: Bool, strong: (() -> Void)? = nil, passkeys: [String] = [], onPasskey: ((Int) -> Void)? = nil,
-         identities: [String] = [], onIdentity: ((Int) -> Void)? = nil, onPick: @escaping (String?) -> Void) {
+    /// Codes that came by email or text, one row each (MessageCodeMenu.swift).
+    convenience init(codes: [(title: String, detail: String)], onPick: @escaping (Int) -> Void) {
+        self.init(logins: [], unlocked: false, codes: codes, onIdentity: onPick) { _ in }
+    }
+
+    init(logins: [LoginStore.Choice], unlocked: Bool, codes: [(title: String, detail: String)] = [], strong: (() -> Void)? = nil, passkeys: [String] = [], onPasskey: ((Int) -> Void)? = nil,
+         identities: [String] = [], onIdentity: ((Int) -> Void)? = nil, onPick: @escaping (LoginStore.Choice?) -> Void) {
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         panel.isFloatingPanel = true
@@ -531,13 +557,17 @@ final class LoginMenu: NSObject {
             stack.addArrangedSubview(LoginMenuRow(symbol: "person.badge.key.fill", title: u,
                                                   detail: unlocked ? "Sign in with passkey" : "Sign in with passkey and Touch ID") { onPasskey?(i) })
         }
-        for u in users {
-            stack.addArrangedSubview(LoginMenuRow(symbol: "key.fill", title: u, detail: unlocked ? "Fill" : "Fill with Touch ID") { onPick(u) })
+        for c in logins {
+            let fill = unlocked ? "Fill" : "Fill with Touch ID"
+            stack.addArrangedSubview(LoginMenuRow(symbol: "key.fill", title: c.user, detail: c.label.map { "\(fill): \($0)" } ?? fill) { onPick(c) })
         }
         for (i, label) in identities.enumerated() {
             stack.addArrangedSubview(LoginMenuRow(symbol: "person.text.rectangle", title: label, detail: "Fill with Touch ID") { onIdentity?(i) })
         }
-        if identities.isEmpty {
+        for (i, c) in codes.enumerated() {
+            stack.addArrangedSubview(LoginMenuRow(symbol: "ellipsis.message", title: c.title, detail: c.detail) { onIdentity?(i) })
+        }
+        if identities.isEmpty, codes.isEmpty {
             let line = NSBox()
             line.boxType = .separator
             stack.addArrangedSubview(line)

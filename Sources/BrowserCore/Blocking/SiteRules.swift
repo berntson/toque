@@ -24,7 +24,9 @@ public final class SiteRules: @unchecked Sendable {
         /// Script calls, as JSON: the name, then its arguments.
         public var scriptlets: [String] = []
         public var scripts: [String] = []
-        public var isEmpty: Bool { hide.isEmpty && css.isEmpty && smart.isEmpty && scriptlets.isEmpty && scripts.isEmpty }
+        /// Whether to close the empty boxes ads leave (gaps.js): main frames, unless the lists spare the page.
+        public var gaps = false
+        public var isEmpty: Bool { !gaps && hide.isEmpty && css.isEmpty && smart.isEmpty && scriptlets.isEmpty && scripts.isEmpty }
     }
 
     private static let magic: UInt32 = 0x5253_5154, version: UInt32 = 1
@@ -150,6 +152,7 @@ public final class SiteRules: @unchecked Sendable {
         }
         var p = Page()
         if stop.contains(.allowPage) { return p }
+        p.gaps = (top == nil || top == url) && stop.isDisjoint(with: [.noHiding, .noGeneric])
         var had = Set<String>()
         for e in got {
             if let n = not[e.kind], n.contains(e.body) || n.contains("") { continue }

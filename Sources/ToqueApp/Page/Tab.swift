@@ -63,6 +63,11 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// unless `--for user`; `toque tab ID --for NAME --note WHY` changes either later.
     var owner = Person.id
     var note: String?
+    /// Claude opened it for the user (`--for user`), and has not picked it again with `toque tab ID`:
+    /// Claude's next `open` leaves it alone (hopper#2427).
+    var handedOver = false
+    /// The page stopped answering scripts (`Drive.call`), so the next command asks it briefly first.
+    var unanswered = false
     var pageState = PageState()
     var session: String?
     /// Where this tab's downloads go instead of the downloads folder (`toque new URL --downloads
@@ -121,6 +126,10 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// A username sent on its own (sign-ins that ask for the email first), offered for saving if the
     /// sign-in goes on at another site rather than asking a password here.
     var pendingUser: PendingLogin?
+    /// Pages whose site said not to store them (`Cache-Control: no-store`): their text is never kept (PageText.swift).
+    var notToKeep: Set<String> = []
+    /// Set while a click in a code field waits for a message (MessageCodeMenu.swift); a new value ends the old wait.
+    var codeWait = 0
     /// The last real mouse or key event in the page (not `toque click` or `toque key`).
     var lastRealInput = Date.distantPast
     /// Requests blocked on this page (counted by WebKit's content rules).
@@ -450,6 +459,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// Records who a tab is for (`--for`, else the actor), why (`--note`) and the calling session.
     func claim(_ a: Args) {
         owner = a.owner ?? a.actor
+        handedOver = a.owner == Person.id
         if let n = a.options["note"] { note = n }
         if let s = a.options["session"] { session = s }
         if let d = a.options["downloads"] { downloadFolder = URL(fileURLWithPath: (d as NSString).expandingTildeInPath) }
@@ -675,6 +685,10 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                  decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse, let url = http.url?.absoluteString {
+            let kept = http.value(forHTTPHeaderField: "Cache-Control")?.lowercased().contains("no-store") != true
+            if kept { notToKeep.remove(url) } else { notToKeep.insert(url) }
+        }
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         // A download button often loads its file into a hidden frame. An advert's frame does not get
         // to save files by itself: only the page's own site, or after a click or an action of Claude's.
@@ -753,6 +767,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
             try? browser.store.addVisit(url: url, title: webView.title ?? "", actor: currentDriver)
         }
         Task { await self.markLoginForm() }
+        Task { await self.keepText() }
         Task { await browser.applyGhostPolicy(self) }
         if pendingLogin != nil, saveSheet == nil { offerToSave() }
         Task { await self.autoSignIn() }
@@ -811,7 +826,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// The navigations that show an error page (a lookup's answer loads a second), and whether one
     /// shows now: it is not a visit, and its title is not the page's.
     private var errorPages: [WKNavigation?] = []
-    private var showsError = false
+    var showsError = false
 
     private func showError(_ error: Error) {
         let e = error as NSError
@@ -1302,6 +1317,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
             // The customization sheet gets a stand-in, so it does not take the real field away.
             item.view = flag && openBox == nil ? addressBox : AddressBox(field: AddressField())
             item.label = "Address"
+            item.isBordered = AddressBox.onGlass
         default: return nil
         }
         if flag { items[id] = item }

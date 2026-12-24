@@ -129,7 +129,7 @@ one (about a minute and a half), `scripts/bugs-check.sh` one check for each bug 
 
 `toque help` lists everything; `toque ui commands` lists the window's commands, which `toque ui run ID`
 runs, `toque ui menus` the menu bar as it stands (dimmed items marked), and `toque ui palette QUERY`
-shows what the palette would list. `toque history forget --older-than DAYS` clears old visits (a preview
+shows what the palette would list. `toque history WORDS --text` finds pages the user read by what they said (while `history.text` is on). `toque history forget --older-than DAYS` clears old visits (a preview
 without `--apply`). Data commands (history, bookmarks, settings, rules, styles, lists) work with the app closed;
 the rest start it in the background if needed. `scripts/smoke.sh` drives a test form in a hidden
 window and checks the results.

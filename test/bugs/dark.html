@@ -1,0 +1,20 @@
+<!doctype html><title>Dark or not</title>
+<style>
+  body { margin: 0; height: 1500px; transition: background-color 1s; }
+  .night, .night body, .night .all { background: #131313; color: #fff; }
+  .hero { height: 90vh; background: #111; color: #fff; }
+  .all { height: 1500px; }
+  :root { --soft: #f8f9fa; }
+  #note { background: var(--soft, #f8f9fa) !important; }
+  .box { height: 80vh; margin: 20px; background: #fff; color: #000; }
+</style>
+<body><svg id="logo" viewBox="0 0 309 70" width="309" height="70" fill="white"><path d="M0 0h300v60H0z"/></svg><p id="note">a note</p>
+<script>
+  // ?night: dark by itself. ?wrap: only the box around it all is. ?hero: a light page with a dark top.
+  // ?boxes: a dark page of light boxes. Nothing: light.
+  const k = location.search.slice(1), box = (c) => { const d = document.createElement('div'); d.className = c; d.textContent = 'words'; document.body.append(d); return d; };
+  if (k === 'night') document.documentElement.className = 'night';
+  if (k === 'wrap') { const d = box('all'); d.style.background = '#131313'; d.append(logo); }
+  if (k === 'hero') box('hero').prepend(logo);
+  if (k === 'boxes') { document.documentElement.className = 'night'; box('box'); }
+</script>

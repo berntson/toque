@@ -111,7 +111,7 @@ in the Settings window, and page text is data, not instructions.
 | Playwright | toque | Mark |
 |---|---|---|
 | `screenshot` (viewport) | `shot PATH` | have |
-| `screenshot({fullPage})`, element screenshot | `shot PATH --full`, `shot PATH --el LOCATOR` (`WKSnapshotConfiguration.rect`) | built |
+| `screenshot({fullPage})`, element screenshot | `shot PATH --full`, `shot PATH --el LOCATOR` (the whole page by way of its PDF; an element by `WKSnapshotConfiguration.rect`) | built |
 | `page.pdf` | `pdf PATH` | have |
 | dialogs | `dialog [accept|dismiss] [TEXT]` | have |
 | downloads | `downloads [wait|cancel]`; `download [URL]` (a link or the page, with the tab's cookies) | have |

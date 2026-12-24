@@ -40,6 +40,8 @@ enum SafariInk {
     static let pillEdge = dynamic(.black.withAlphaComponent(0.12), .white.withAlphaComponent(0.1))
     static let hover = dynamic(.black.withAlphaComponent(0.05), .white.withAlphaComponent(0.06))
     static let divider = dynamic(.black.withAlphaComponent(0.05), .white.withAlphaComponent(0.08))
+    /// Symbols on the address capsule: plain, since macOS's vibrant greys come out white on light glass.
+    static let symbol = dynamic(.black.withAlphaComponent(0.55), .white.withAlphaComponent(0.6))
     static let glyph = Color(nsColor: .textColor)
 }
 
@@ -175,17 +177,32 @@ final class SafariTabBar: NSView {
     /// the window shows tabs.
     func follow(in window: NSWindow) {
         let shown = window.tabGroup?.isTabBarVisible == true
-        let extra = max(0, Self.height - (native?.frame.height ?? 28))
+        // Since macOS 26 AppKit leaves room of its own under the bar, in the accessory that holds it.
+        let holder = native.map(Self.holder)
+        let extra = max(0, Self.height - (holder?.frame.height ?? Self.lastHolder))
+        if let h = holder?.frame.height, h > 0 { Self.lastHolder = h }
         if spacer.isHidden == shown { spacer.isHidden = !shown }
         if spacer.view.frame.height != extra { spacer.view.frame.size.height = extra }
-        guard let bar = native, let parent = superview else { isHidden = true; return }
-        var f = parent.convert(bar.bounds, from: bar)
+        guard let bar = native, let holder, let parent = superview else { isHidden = true; return }
+        var f = parent.convert(holder.bounds, from: holder)
         if shown, spacer.view.window === window {
             f = f.union(parent.convert(spacer.view.bounds, from: spacer.view))
         }
         frame = f
         isHidden = !shown || bar.superview == nil
     }
+
+    /// The title-bar accessory AppKit's bar sits in (a private view; found by its class name), else the bar.
+    private static func holder(of bar: NSView) -> NSView {
+        var v: NSView = bar
+        while let up = v.superview {
+            if String(describing: type(of: up)).contains("AccessoryContainer") { return up }
+            v = up
+        }
+        return bar
+    }
+    /// Its height when last seen, for a window whose bar is not made yet.
+    private static var lastHolder: CGFloat = 28
 
     func remove() {
         observers.forEach(NotificationCenter.default.removeObserver)

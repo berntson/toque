@@ -37,6 +37,14 @@ F0=$(FR); T emulate --viewport 700x500 >/dev/null; sleep 0.5
 check "a hidden window's size is not kept for the user's" "$([[ "$(FR)" == "$F0" ]] && echo same)" "same"
 T emulate --viewport 1240x768 >/dev/null
 
+# A page that runs no more script (its own site, so its own process): asked now, answered at the end
+STUCK=$(T new "http://127.0.0.1:$P/tall.html?stuck" >/dev/null; T where --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
+sleep 2; { T text --tab "$STUCK" > "$TMP/stuck"; } & ASKED=$!
+T tab "$TAB" >/dev/null
+# And an app that stops for 22 seconds says where it was
+HANG="$(mktemp -d /tmp/toque-hang.XXXXXX)"; mkdir -p "$HANG/cache"
+{ TOQUE_HOME="$HANG" TOQUE_TEST_HANG=22 "$ROOT/bin/toque" new "$U/page.html" >/dev/null 2>&1; sleep 26; TOQUE_HOME="$HANG" "$ROOT/bin/toque" quit >/dev/null 2>&1; } & HUNG=$!
+
 # Navigation
 quick "goto #part does not hang" 5 T goto "$U/page.html#part"
 check "it went there" "$(T url)" "#part"
@@ -86,12 +94,35 @@ lacks "a password the page then shows: click" "$(T click '#showpw')" "FAKE-hunte
 lacks "a password the page then shows: snapshot" "$(T snapshot)" "FAKE-hunter2"
 check "a password the page then shows: eval" "$(T eval 'pw.value')" "eval is off"
 check "a password the page then shows: copy" "$(T key cmd+c)" "copying is off"
+wait $ASKED; quick "a stuck page, asked again, says so at once" 5 T text --tab "$STUCK"; T close --tab "$STUCK" >/dev/null   # the relaunch would end it
 T relaunch >/dev/null; sleep 1
 lacks "a password the page then shows: relaunch" "$(T source)" "FAKE-hunter2"
 T goto "$U/slow.html" >/dev/null
 quick "code --source 1 fetches nothing else" 2 T code --source 1
 check "ui run needs a tab of Claude's" "$(CLAUDE_CODE_SESSION_ID=other T ui run page.home)" "no target tab"
 check "ui run refuses a value out of range" "$(T ui run newtab.opacity 500)" "takes a number from"
+
+# A tab opened for the user is not Claude's to navigate (hopper#2427)
+T new "$U/page.html?theirs" --for user >/dev/null; THEIRS=$(T where --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
+T open "$U/page.html?mine" >/dev/null
+check "open leaves the tab made for the user" "$(T url --tab "$THEIRS")" "?theirs"
+check "and goes in one of Claude's" "$(T url)" "?mine"
+T close >/dev/null; T tab "$THEIRS" >/dev/null; T open "$U/page.html?asked" >/dev/null
+check "unless Claude is told to use it" "$(T url --tab "$THEIRS")" "?asked"
+T close --tab "$THEIRS" >/dev/null; T tab "$TAB" >/dev/null
+
+# The whole page in a picture (hopper#2476), covered clicks (hopper#2416), slow uploaders (hopper#580)
+T goto "$U/tall.html" >/dev/null
+check "a covered click names what covers it" "$(T click '#under')" 'covered by dialog#notice "Terms of use"'
+T eval 'notice.remove(); scrollTo(0, 700); 1' >/dev/null
+T shot "$TMP/full.png" --full >/dev/null
+check "shot --full draws the page to its end" "$(python3 -I test/bugs/last-pixel.py "$TMP/full.png")" "red"
+check "and leaves the page where it was" "$(T eval '[scrollY, innerHeight < 2000].join()')" "700,true"
+T goto "$U/tall.html?late" >/dev/null; echo x > "$TMP/late.txt"
+check "upload waits for a slow uploader" "$(T upload "$TMP/late.txt" '#under')" "Gave the page 1 file"
+T goto "$U/tall.html?never" >/dev/null
+check "upload says when no chooser opened" "$(T upload "$TMP/late.txt" '#under')" "Nothing is uploaded yet"
+T goto "$U/page.html" >/dev/null
 
 # Data
 T history forget --all --apply >/dev/null
@@ -144,6 +175,58 @@ check "private: the next one starts afresh" "$(T dark)" "Dark pages off"
 T settings set privacy.privateSites remember >/dev/null; sleep 0.3; T dark on >/dev/null
 check "private: remembered when the setting says so" "$(T dark --tab "$TAB")" "Dark pages on"
 T dark off >/dev/null; T close >/dev/null
+
+# A page that is dark by itself keeps its own colours (hopper#2487)
+T site localhost dark unset >/dev/null; T settings set dark.mode on >/dev/null; T dark
+LOOK='JSON.stringify([getComputedStyle(logo).fill, document.documentElement.getAttribute("data-darkreader-scheme")])'
+seen() { T goto "$U/dark.html?$1" >/dev/null; sleep 2; T eval "$LOOK"; }
+check "dark by itself: left alone, its white logo white" "$(seen night)" '["rgb(255, 255, 255)",null]'
+check "and when only the box around it all is dark" "$(seen wrap)" '["rgb(255, 255, 255)",null]'
+check "its own switch to light: darkened" "$(seen night >/dev/null; T eval 'document.documentElement.className = ""; 1' >/dev/null; sleep 2; T eval "$LOOK")" '"dark"]'
+check "and back: left alone" "$(T eval 'document.documentElement.className = "night"; 1' >/dev/null; sleep 2; T eval "$LOOK")" '["rgb(255, 255, 255)",null]'
+check "a light page: darkened" "$(seen plain)" '"dark"]'
+# In a ghost window, and not with the screen locked: Dark Reader waits with a page that is hidden. (ios-check has it too.)
+T new "$U/dark.html?plain" --ghost >/dev/null; sleep 2
+if [[ "$(T eval 'document.hidden')" == *true* || "$(T eval 'document.hidden')" == *1* ]]; then echo "skip  a background from a variable, marked important (the screen is locked or asleep)"
+else check "a background from a variable, marked important: dark too" "$(T eval 'getComputedStyle(note).backgroundColor')" "rgb(27, 30, 31)"; fi
+T close >/dev/null; T tab "$TAB" >/dev/null
+check "a light page with a dark top: darkened" "$(seen hero)" '"dark"]'
+check "a dark page of light boxes: darkened" "$(seen boxes)" '"dark"]'
+check "a site turned on by hand: darkened anyway" "$(T goto "$U/dark.html?night" >/dev/null; T dark on >/dev/null; sleep 2; T eval "$LOOK")" '"dark"]'
+T site localhost dark unset >/dev/null; T settings set dark.mode off >/dev/null
+
+check "a stuck page says so" "$(cat "$TMP/stuck")" "the page is not answering"
+check "and other tabs still work" "$(T url --tab "$TAB")" "localhost"
+wait $HUNG
+check "a hang is written down" "$(cat "$HANG/hangs.log" 2>&1)" "the main thread is at"
+check "with where it was" "$(cat "$HANG/hangs.log" 2>&1)" "sleep"
+rm -rf "$HANG"
+
+# Back to the desktop version from an m. address (hopper#2481)
+T open "http://m.shop.localhost:$P/page.html?q=1" >/dev/null
+T ui run mobile.toggle >/dev/null; sleep 1.5
+check "the mobile version is kept for the site, not its m. address" "$(T site shop.localhost)" "mobile"
+T ui run mobile.toggle >/dev/null; sleep 1.5
+check "desktop leaves the m. address, same page" "$(T url)" "http://shop.localhost:$P/page.html?q=1"
+lacks "and nothing is left set" "$(T site m.shop.localhost)" "mobile"
+
+# Searching the text of pages read (hopper#490): only the user's, never one marked no-store, gone with the history
+# (a reload from the menu, well after `toque` last drove the tab, is the user's own visit)
+READ=$(T new "$U/read.html" --for user >/dev/null; T where --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
+BANK=$(T new "$U/bank.html" --for user >/dev/null; T where --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
+sleep 8.5; T ui run page.reload --tab "$READ" >/dev/null; sleep 5
+check "no text is kept until asked for" "$(T history marzipan --text)" "No page's text is kept"
+T settings set history.text true >/dev/null
+T ui run page.reload --tab "$READ" >/dev/null; T ui run page.reload --tab "$BANK" >/dev/null; T new "$U/page.html" >/dev/null; sleep 6
+check "history finds a page by its text" "$(T history marzi bake --text)" "Some words about marzipan cake"
+lacks "without the page's menus" "$(T history marzipan --text --json)" "menu"
+check "a page not to be stored is not kept" "$(T history sultana --text)" "No page you read"
+check "nor is Claude's" "$(sqlite3 "$TOQUE_HOME/history-text.sqlite" 'select count(*) from texts')" "1"
+T history forget "$U/read.html" --apply >/dev/null
+check "forgotten with the history" "$(T history marzipan --text)" "No page you read"
+check "index and file too" "$(sqlite3 "$TOQUE_HOME/history-text.sqlite" "create virtual table temp.v using fts5vocab(main, words, row); select (select count(*) from v) + (select count(*) from texts)"; grep -c marzipan "$TOQUE_HOME"/history-text.sqlite* | grep -vc ':0')" "0
+0"
+T close --tab "$READ" >/dev/null; T close --tab "$BANK" >/dev/null; T settings set history.text false >/dev/null
 
 # Closing the last window (hopper#2466); a window shows briefly
 S1() { python3 -c 'import json,sys; print([len(w["tabs"]) for w in json.load(open(sys.argv[1]))["windows"]])' "$TOQUE_HOME/session.json"; }

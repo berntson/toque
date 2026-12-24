@@ -6,7 +6,7 @@ import WebKit
 // Drives a debug build from the Mac, for scripts/ios-check.sh: TOQUE_TRIAL names a file of steps, one a
 // line, and what they give goes to that file + ".out". A build for a phone has none of this.
 //
-//   open URL | private URL | bring FILE | show SCREEN | hide | edit | reader | tab N | new | safari | compile | run COMMAND | reload
+//   open URL | private URL | bring FILE | show SCREEN | hide | edit | reader | tab N | new | safari | compile | run COMMAND | reload | place
 //   eval JS | until JS (waits for something true, 15 s) | download (waits for the last one) | sleep SECONDS
 
 @MainActor enum Trial {
@@ -32,6 +32,11 @@ import WebKit
             guard let u = URL(string: rest) else { return "no address" }
             if verb == "private" { phone.newTab(u, isPrivate: true) } else { phone.open(external: u) }
             return await loaded()
+        case "place":   // where the page is, and whether its picture was taken there
+            guard let w = phone.tab?.web else { return "no page" }
+            let before = phone.tab?.picture
+            phone.tab?.snap()
+            return "\(w.isHidden ? "hidden" : "shown"), \(phone.tab?.picture === before ? "no picture" : "picture")"
         case "reload": phone.tab?.reload(); return await loaded()
         case "bring": phone.bringIn(URL(fileURLWithPath: rest)); return phone.message ?? ""
         case "show": phone.screen = .init(rawValue: rest)

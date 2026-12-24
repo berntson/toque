@@ -17,6 +17,8 @@ final class PhoneTab: NSObject, Identifiable {
     var secure = false
     var reader = false
     var picture: UIImage?
+    /// When its page was last made again from nothing.
+    @ObservationIgnored var woken: Date?
     var failure: (url: URL, text: String)?
     /// The bar shrinks while reading down a page.
     var small = false
@@ -48,6 +50,7 @@ final class PhoneTab: NSObject, Identifiable {
 
     func make(_ given: WKWebViewConfiguration? = nil) {
         guard web == nil else { return }
+        assert(UIApplication.value(forKey: "sharedApplication") != nil, "a web view made before the app has started: see Launch")
         let c = given ?? WKWebViewConfiguration()
         if given == nil { c.websiteDataStore = Phone.shared.dataStore(isPrivate: isPrivate) }
         else { c.userContentController = WKUserContentController() }   // a pop-up's is its opener's
@@ -87,6 +90,7 @@ final class PhoneTab: NSObject, Identifiable {
     func wake() {
         guard web == nil, let url else { return }
         make()
+        woken = Date()
         let f = Phone.stateFile(id)
         if !isPrivate, let d = try? Data(contentsOf: f) { web!.interactionState = d }
         if web!.url == nil { web!.load(URLRequest(url: url)) }
@@ -111,22 +115,24 @@ final class PhoneTab: NSObject, Identifiable {
         loading = false
     }
 
-    /// A picture for the tab screen.
+    /// A picture for the tab screen: a copy of what is on the screen. (WebKit's own `takeSnapshot` moves the
+    /// live page under the clock for a frame.)
     func snap() {
-        guard let web, web.window != nil, url != nil else { return }
-        let c = WKSnapshotConfiguration()
-        c.snapshotWidth = 400
-        c.afterScreenUpdates = false
-        web.takeSnapshot(with: c) { [weak self] image, _ in
-            guard let self, let image, !Self.blank(image) else { return }
-            self.picture = image
-            if !self.isPrivate, let d = image.jpegData(compressionQuality: 0.6) {
-                try? d.write(to: URL(fileURLWithPath: Phone.stateFile(self.id).path + ".jpg"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
-        }
+        // Behind the tab view the page has no room for the clock, and its picture would be that much off.
+        guard let web, let window = web.window, !web.isHidden, web.safeAreaInsets.top == window.safeAreaInsets.top, url != nil, web.bounds.width > 0 else { return }
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 2; f.opaque = true
+        let size = CGSize(width: 400, height: 400 * web.bounds.height / web.bounds.width)
+        var drawn = false
+        let image = UIGraphicsImageRenderer(size: size, format: f).image { _ in drawn = web.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: false) }
+        guard drawn, !Self.blank(image) else { return }
+        picture = image
+        guard !isPrivate else { return }
+        let file = URL(fileURLWithPath: Phone.stateFile(id).path + ".jpg")
+        Task.detached(priority: .utility) { try? image.jpegData(compressionQuality: 0.6)?.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     }
 
-    /// One colour all over: a page that has not drawn yet. The tab keeps the picture it had.
+    /// One colour all over, but for a shade at the top and bottom: a page that has not drawn yet. The tab keeps the picture it had.
     private static func blank(_ image: UIImage) -> Bool {
         var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
         guard let cg = image.cgImage,
@@ -134,7 +140,7 @@ final class PhoneTab: NSObject, Identifiable {
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return true }
         c.draw(cg, in: CGRect(x: 0, y: 0, width: 16, height: 16))
         return (0..<3).allSatisfy { ch in
-            let v = stride(from: ch, to: px.count, by: 4).map { px[$0] }
+            let v = stride(from: 2 * 64 + ch, to: 14 * 64, by: 4).map { px[$0] }
             return v.max()! - v.min()! < 4
         }
     }

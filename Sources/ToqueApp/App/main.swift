@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let background = once || (relaunch?.background ?? CommandLine.arguments.contains("--background"))
         NSApp.setActivationPolicy(background ? .accessory : .regular)
         NSApp.mainMenu = Menus.build(target: self)
+        HangWatch.start()
         // Session cookies (many single sign-ons) go back before any tab loads.
         Task { @MainActor in
             await SessionCookies.restore()
@@ -112,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 #if BOLT_ONS
 BoltOns.install()
 #endif
+LoginStore.useKeychain()
 
 MainActor.assumeIsolated {
     let app = NSApplication.shared

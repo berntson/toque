@@ -8,6 +8,10 @@ class H(http.server.SimpleHTTPRequestHandler):
         head, body = {}, None
         if p == "/csp.html":
             head, body = {"Content-Security-Policy": "style-src 'none'"}, "<title>Strict</title><h1>Strict</h1>"
+        elif p in ("/read.html", "/bank.html"):
+            word = "marzipan" if p == "/read.html" else "sultana"
+            head = {"Cache-Control": "no-store"} if p == "/bank.html" else {}
+            body = "<title>Reading</title><nav>menu</nav><main><p>%s</p></main>" % ("Some words about %s cake and how to bake it. " % word * 8)
         elif p == "/attach":
             head, body = {"Content-Disposition": "attachment; filename=framed.txt"}, "framed"
         elif p == "/long":

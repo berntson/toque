@@ -112,6 +112,15 @@ public final class Store: @unchecked Sendable {
     /// A site's name: the host, lower case, without www.
     public static func siteHost(_ host: String) -> String { SiteSearches.site(host) }
 
+    /// The host without the label some sites keep their phone pages under: m.example.com and
+    /// en.m.example.org are example.com and en.example.org.
+    public static func desktopHost(_ host: String) -> String {
+        var labels = host.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        guard let i = labels.prefix(2).firstIndex(where: { ["m", "mobile"].contains($0.lowercased()) }), labels.count - i > 2 else { return host }
+        labels.remove(at: i)
+        return labels.joined(separator: ".")
+    }
+
     /// The site's id, made the first time anything refers to the host.
     @discardableResult
     public func siteID(_ host: String) throws -> Int {
@@ -195,8 +204,16 @@ public final class Store: @unchecked Sendable {
                 try prunePages()
             }
             try db.exec("PRAGMA wal_checkpoint(TRUNCATE)")
+            try forgetTexts()
         }
         return n
+    }
+
+    /// The text kept of pages (PageTexts) follows the visits: what they no longer vouch for goes.
+    public func forgetTexts() throws {
+        guard FileManager.default.fileExists(atPath: PageTexts.file.path) else { return }
+        let last = try db.rows("SELECT p.url, max(v.at) AS at FROM visits v JOIN pages p ON p.id = v.page_id WHERE v.actor != 'claude' GROUP BY p.id")
+        try PageTexts().follow(Dictionary(last.compactMap { r in (r["url"] as? String).map { ($0, r["at"] as? Double ?? 0) } }, uniquingKeysWith: max))
     }
 
     // MARK: Suggestions

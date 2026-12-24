@@ -109,18 +109,15 @@ final class SafariFieldModel {
     var reload: () -> Void = {}
 }
 
-/// The capsule itself: glass on macOS 26, the quaternary fill before, and Safari's blue ring while
+/// The capsule itself: the toolbar's glass on macOS 26, the quaternary fill before, and Safari's blue ring while
 /// typing. It takes no clicks (the box under it starts editing).
 struct SafariFieldBack: View {
     let model: SafariFieldModel
 
     var body: some View {
         ZStack {
-            if #available(macOS 26.0, *) {
-                Capsule().fill(.clear).glassEffect(.regular, in: .capsule)
-            } else {
-                Capsule().fill(.quaternary)
-            }
+            // macOS 26 puts the toolbar's own glass behind the box, as behind the buttons.
+            if #unavailable(macOS 26.0) { Capsule().fill(.quaternary) }
             if model.isPrivate { Capsule().fill(Color.indigo.opacity(0.22)) }
             if model.focused {
                 Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 3)
@@ -139,9 +136,9 @@ struct SafariFieldIcon: View {
             if let icon = model.favicon {
                 Image(nsImage: icon).resizable().interpolation(.high).frame(width: 16, height: 16)
             } else if model.empty {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(SafariInk.symbol)
             } else {
-                Image(systemName: "globe").foregroundStyle(.secondary)
+                Image(systemName: "globe").foregroundStyle(SafariInk.symbol)
             }
         }
         .font(.system(size: 13, weight: .regular))
@@ -158,7 +155,7 @@ struct SafariFieldReload: View {
         Button(action: model.reload) {
             Image(systemName: model.loading ? "xmark" : "arrow.clockwise")
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SafariInk.symbol)
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
@@ -181,13 +178,14 @@ extension AddressBox {
         let parts = subviews.filter { $0.identifier == id }
         if !on {
             parts.forEach { $0.removeFromSuperview() }
-            tall.constant = 30
+            tall.constant = AddressBox.onGlass ? 36 : 30
             inset(12, 12)
             return
         }
         tall.constant = 36
         guard parts.isEmpty else { return }
         let back = PassThroughHost(rootView: SafariFieldBack(model: model))
+        back.sizingOptions = []   // it fills the box, and never sizes it
         let icon = PassThroughHost(rootView: SafariFieldIcon(model: model))
         let reload = NSHostingView(rootView: SafariFieldReload(model: model))
         for v in [back, icon, reload] as [NSView] {

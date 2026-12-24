@@ -87,8 +87,11 @@ struct PageRow: View {
 
 struct TabsScreen: View {
     @Environment(Phone.self) private var phone
-    @Environment(\.dismiss) private var dismiss
+    let cards: Cards
+    /// The tab whose page is between here and the whole screen.
+    let away: UUID?
     @State private var showsPrivate = Phone.shared.isPrivate
+    @State private var place = Phone.shared.selected.map { ScrollPosition(id: $0, anchor: .center) } ?? ScrollPosition(idType: UUID.self)
     @State private var query = ""
 
     var body: some View {
@@ -97,32 +100,34 @@ struct TabsScreen: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16)], spacing: 20) {
                     ForEach(tabs) { t in card(t) }
-                }.padding(16).animation(.snappy, value: tabs.map(\.id))
-            }
+                }.scrollTargetLayout().padding(16).animation(.snappy, value: tabs.map(\.id))
+            }.scrollPosition($place, anchor: .center)
             .overlay { if tabs.isEmpty { ContentUnavailableView(showsPrivate ? "No Private Tabs" : "No Tabs", systemImage: showsPrivate ? "hand.raised" : "square.on.square", description: showsPrivate ? Text("Pages here leave no history, and their cookies go with the last private tab.") : nil) } }
             .searchable(text: $query, prompt: "Search Tabs")
             .navigationTitle(showsPrivate ? "Private" : "\(tabs.count) Tab\(tabs.count == 1 ? "" : "s")").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu("More", systemImage: "ellipsis") {
-                        if !phone.closed.isEmpty { Button("Reopen Closed Tab", systemImage: "arrow.uturn.backward") { phone.reopen(); dismiss() } }
+                        if !phone.closed.isEmpty { Button("Reopen Closed Tab", systemImage: "arrow.uturn.backward") { phone.reopen(); done() } }
                         Button("Close All \(tabs.count) Tabs", systemImage: "xmark", role: .destructive) { phone.closeAll(isPrivate: showsPrivate) }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { done() } }
                 ToolbarItem(placement: .bottomBar) {
                     Button(showsPrivate ? "Show Other Tabs" : "Show Private Tabs", systemImage: showsPrivate ? "hand.raised.fill" : "hand.raised") { withAnimation { showsPrivate.toggle() } }
                 }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
                 DefaultToolbarItem(kind: .search, placement: .bottomBar)
                 ToolbarSpacer(.flexible, placement: .bottomBar)
-                ToolbarItem(placement: .bottomBar) { Button("New Tab", systemImage: "plus") { phone.newTab(isPrivate: showsPrivate); dismiss(); phone.editing = true } }
+                ToolbarItem(placement: .bottomBar) { Button("New Tab", systemImage: "plus") { phone.newTab(isPrivate: showsPrivate); done(); phone.editing = true } }
             }
         }
     }
 
+    private func done() { phone.screen = nil }
+
     private func card(_ t: PhoneTab) -> some View {
-        Button { phone.show(t); dismiss() } label: {
+        Button { phone.show(t); done() } label: {
             VStack(spacing: 8) {
                 Color(.secondarySystemBackground).aspectRatio(0.72, contentMode: .fit)
                     .overlay(alignment: .top) {
@@ -130,6 +135,9 @@ struct TabsScreen: View {
                         else { Image(systemName: t.url == nil ? "star" : "globe").font(.largeTitle).foregroundStyle(.tertiary).frame(maxHeight: .infinity) }
                     }
                     .clipShape(.rect(cornerRadius: 18))
+                    .opacity(t.id == away && t.url != nil ? 0 : 1)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cards.frames[t.id] = $0 }
+                    .onDisappear { cards.frames[t.id] = nil }
                     .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(t.id == phone.selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: t.id == phone.selected ? 3 : 0.5) }
                 Text(t.url == nil ? "Start Page" : t.title.isEmpty ? t.site : t.title).font(.footnote.weight(.medium)).lineLimit(1)
             }

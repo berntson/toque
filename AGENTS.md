@@ -54,8 +54,8 @@ renames (a copy of your own should have its own: search for it). `hopper#N` and 
   set to sign in automatically (`logins.autoSignIn`, guiOnly), which do so
   in Claude's tabs too while unlocked. A new account's password comes from `toque password new
   [USER]`, made and saved by the password manager and filled without Claude seeing it; `--replace` changes a saved one, only for a change or reset the user asked for, and the old
-  password stays in its history. Logins live in the password manager,
-  a bolt-on (`LoginStore.swift` is the core's side). Never add another automatic sign-in. `toque logins auto HOST on|off`
+  password stays in its history. `toque password change` does a whole change-password form (current and new), under the same rule; `--undo` if the site refuses. `toque signin code fill` fills a code that came by email or text, only in a sign-in the user authorized. Logins live in the password manager,
+  a bolt-on (`LoginStore.swift` is the core's side), or in the Mac's keychain without one (`KeychainLogins.swift`). Never add another automatic sign-in. `toque logins auto HOST on|off`
   changes that list, only when the user asks for that site in chat; it
   takes a site with exactly one saved login, and Touch ID at sign-in is unchanged. Sign-in routes (`SignInRoutes.swift`) only click
   toward a sign-in page and act only while their sign-in host is on that list; a route never fills

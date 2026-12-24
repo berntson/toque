@@ -1,9 +1,14 @@
 <!doctype html><meta charset="utf-8"><title>Kinds</title>
 <header><button onclick="say('menu')">Menu</button></header><div id="kind"></div><p id="out">untouched</p>
 <script>
-// Forms that are and are not for signing in (scripts/login-check.sh): ?delete, ?invite, ?formless, ?step
+// Forms that are and are not for signing in (scripts/login-check.sh): ?delete, ?invite, ?formless, ?step;
+// ?change, ?vague and ?code for changing a password and for codes from messages.
 const say = (w) => { out.textContent = w + ' pressed'; };
+const saw = (f) => { out.textContent = 'got ' + [...f.querySelectorAll('input')].map((e) => e.value).join(' / '); };
 const kinds = {
+  change: '<form oninput="saw(this)" onsubmit="say(\'change\'); return false"><input type="password" name="oldPassword"><input type="password" name="pw1"><input type="password" name="pw2"><button>Change password</button></form>',
+  vague: '<form oninput="saw(this)"><input type="password" name="a"><input type="password" name="b"><button>Go</button></form>',
+  code: '<form oninput="saw(this)" onsubmit="say(\'verify\'); return false"><input name="code" autocomplete="one-time-code"><button>Verify</button></form>',
   delete: '<form onsubmit="say(\'delete\'); return false">Confirm <input type="password" name="confirm"><button>Delete my account forever</button></form>',
   invite: '<form onsubmit="say(\'invite\'); return false"><input type="email" name="email" formnovalidate><button formnovalidate>Invite a colleague</button></form>',
   formless: '<input name="email" autocomplete="username"><input type="password" name="password"><button onclick="say(\'sign in\')">Sign in</button>',

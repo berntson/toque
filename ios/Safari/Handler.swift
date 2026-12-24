@@ -29,6 +29,6 @@ final class Handler: NSObject, NSExtensionRequestHandling {
         }
         guard on else { return [:] }
         let p = rules.page(url, top: top)
-        return p.isEmpty ? [:] : ["hide": p.hide, "css": p.css, "smart": p.smart, "calls": Scriptlets.standard.calls(p.scriptlets)]
+        return p.isEmpty ? [:] : ["hide": p.hide, "css": p.css, "smart": p.smart, "gaps": p.gaps, "calls": Scriptlets.standard.calls(p.scriptlets)]
     }
 }

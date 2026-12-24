@@ -38,6 +38,7 @@ In the palette, a prefix narrows the list: `>` commands, `#` open tabs, `*` book
 | Sign In… (user only) | `login.signin` | ⌥⌘A |
 | Unlock Logins (user only) | `login.unlock` | |
 | Lock Logins (user only) | `login.lock` | |
+| Saved Logins… (user only; without a password manager) | `login.saved` | |
 
 ## Edit
 

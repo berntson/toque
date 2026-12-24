@@ -116,6 +116,8 @@ enum UICommands {
                       applies: { _ in LoginStore.provider != nil && !LockMenu.shared.isUnlocked }) { _ in LockMenu.shared.unlock(nil) },
             UICommand(id: "login.lock", label: "Lock Logins", key: nil, menu: "File", guiOnly: true,
                       applies: { _ in LoginStore.provider != nil && LockMenu.shared.isUnlocked }) { t in t?.lockLogins(nil) },
+            UICommand(id: "login.saved", label: "Saved Logins…", key: nil, menu: "File", guiOnly: true, aliases: ["passwords", "import passwords", "export passwords"],
+                      applies: { _ in LoginStore.own != nil }) { _ in SavedLogins.shared.open() },
 
             UICommand(id: "find.show", label: "Find…", key: "cmd+f", menu: "Edit", applies: hasPage) { t in t?.showFind() },
             UICommand(id: "find.next", label: "Find Next", key: "cmd+g", menu: "Edit", applies: searched) { t in
@@ -401,10 +403,16 @@ enum UICommands {
     }
 
     static func toggleMobile(_ t: Tab) {
-        guard let host = t.webView.url?.host()?.lowercased() else { return }
-        b.content.setSite(t, host, key: "version", value: mobile(t) ? nil : "mobile", actor: Person.id)
+        guard let url = t.webView.url, let host = url.host()?.lowercased() else { return }
+        // Kept for the site itself, which its m. address follows. Turned off there, the m. address would
+        // still show the phone's page, so the same page is opened at the site's own address (hopper#2481).
+        let on = mobile(t), plain = Store.desktopHost(host)
+        b.content.setSite(t, plain, key: "version", value: on ? nil : "mobile", actor: Person.id)
+        if on, plain != host { b.content.setSite(t, host, key: "version", value: nil, actor: Person.id) }
         b.changed(["sites"])
-        t.webView.reload()
+        var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        parts?.host = plain
+        if on, plain != host, let there = parts?.url { t.load(there) } else { t.webView.reload() }
     }
 
     static func toggleBookmark(_ t: Tab) {

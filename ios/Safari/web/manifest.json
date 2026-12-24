@@ -5,7 +5,7 @@
   "version": "1.0",
   "icons": { "128": "icon.png" },
   "background": { "service_worker": "background.js" },
-  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["smart.js", "content.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": false }],
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["smart.js", "gaps.js", "content.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": false }],
   "permissions": ["nativeMessaging", "scripting", "webNavigation"],
   "host_permissions": ["http://*/*", "https://*/*"]
 }

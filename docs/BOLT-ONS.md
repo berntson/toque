@@ -22,7 +22,7 @@ one can be added or taken off without editing the core.
 | Blocking rule | something to hide or block | `rules.txt` | `toque rules add`, `rules remove` |
 | Setting | a preference | `settings.json` | `toque settings set`, `unset` |
 | Sign-in route | the clicks to a site's sign-in page | `signin-routes/` | `toque signin route add FILE`, `signin route remove NAME` |
-| Password manager | saved logins | `BoltOns/`, compiled in | below |
+| Password manager | saved logins, in place of the Mac's keychain | `BoltOns/`, compiled in | below |
 
 Toque's home is `~/Library/Application Support/Toque/`. A default in the core suits a stranger: an
 address or name of yours belongs in your settings, never in a default.
@@ -55,11 +55,13 @@ The `BoltOns/` folder is built in when it has a `BoltOns.swift`, and Toque build
 calls two functions there: `BoltOns.install()` as the app or `toque` starts, and `BoltOns.appStarted()`
 once the app is up.
 
-Toque keeps no logins itself. `install()` may set `LoginStore.provider` to a `PasswordProvider`, a type
+Toque keeps logins in the Mac's keychain (`KeychainLogins.swift`, [LOGINS.md](LOGINS.md)) unless a password manager takes its place: `install()` may set `LoginStore.provider` to a `PasswordProvider`, a type
 with a name and one function that answers requests; `Sources/BrowserCore/LoginStore.swift` lists them.
 A provider must give a password only to the Toque app, never to the `toque` command, and only
-once its owner has unlocked it. Without a provider there are no saved logins: Toque offers to save
-none, makes no passwords, and sites see no passkey support.
+once its owner has unlocked it. One that keeps no passkeys says so (`keepsPasskeys`), and sites then see no passkey support.
+
+`install()` may also set `MessageCodes.source` to a `MessageSource`: one function that returns the messages
+received since a time (`Sources/BrowserCore/MessageCodes.swift`). Toque then offers the sign-in code in one when a page asks for it.
 
 `BoltOns/build.env` may name the signing certificate (`SIGN_MATCH`, a pattern; `SIGN_FALLBACK`, a local one).
 

@@ -17,7 +17,8 @@ import Foundation
 ///   list [host]                              → logins: [id, host, user, name, title, password (Bool), sites: [host], identity]
 ///   secret (id | host user) [by]             → pass          (the Toque app only)
 ///   code host user                           → code, remaining_seconds
-///   save host user pass as [generated]       | forget host user as
+///   save host user pass as [generated] [id]  | forget host user as     (`id`: this login's password changes)
+///   restore password id as                   → the login's previous password is its password again
 ///   generate host [rules] [max_length]       → pass
 ///   identities                               → identities: [id, kind, label]
 ///   identity fill id host                    → number        (its own Touch ID every time)
@@ -28,11 +29,24 @@ public protocol PasswordProvider: Sendable {
     var name: String { get }
     /// Answers one request. `start`: whether to start the password manager if it is not running.
     func call(_ request: [String: Any], timeout: Int, start: Bool) throws -> [String: Any]
+    /// Whether it keeps passkeys; if not, sites are not told that Toque does. True unless it says otherwise.
+    var keepsPasskeys: Bool { get }
+}
+
+extension PasswordProvider {
+    public var keepsPasskeys: Bool { true }
 }
 
 public enum LoginStore {
-    /// The password manager, set once as the app or `toque` starts, before anything asks for a login.
+    /// The password manager, set once as the app or `toque` starts, before anything asks for a login:
+    /// a bolt-on's, else the Mac's keychain (`useKeychain`).
     nonisolated(unsafe) public static var provider: PasswordProvider?
+
+    #if os(macOS)
+    /// Toque's own logins, when no password manager is connected.
+    public static var own: KeychainLogins? { provider as? KeychainLogins }
+    public static func useKeychain() { if provider == nil { provider = KeychainLogins() } }
+    #endif
 
     /// The password manager's name, for messages.
     public static var name: String { provider?.name ?? "your password manager" }
@@ -143,6 +157,44 @@ public enum LoginStore {
         (try? call(["cmd": "secret", "id": id]))?["pass"] as? String
     }
 
+    /// A password for a fill someone is waiting on: by `id`, else by host and username. Throws the
+    /// provider's own reason ("locked", a new build it wants approved), and waits as long as its
+    /// question to the user may take, so never call it on the main thread (hopper#1515, hopper#2289).
+    public static func secret(host: String, user: String, id: Int? = nil, byUser: Bool = false) throws -> String {
+        var req: [String: Any] = ["cmd": "secret"]
+        if let id { req["id"] = id } else { req["host"] = host; req["user"] = user }
+        if byUser { req["by"] = Person.id }
+        guard let pass = try call(req, timeout: 120)["pass"] as? String else { throw CoreError("no password came back from \(name)") }
+        return pass
+    }
+
+    /// One saved login to choose. `label` tells logins that share a username apart (hopper#1288).
+    public struct Choice: Sendable, Equatable {
+        public let id: Int?
+        public let user: String
+        public let label: String?
+        /// For a plain list, where the label has no line of its own.
+        public var title: String { label.map { "\(user) (\($0))" } ?? user }
+    }
+
+    /// The logins offered on `host`, best first. Ones that share a username say what they are: their
+    /// name and the site they were saved for, and their number if even those are the same.
+    public static func choices(host: String) -> [Choice] {
+        let rows = logins(host: host).filter { $0["user"] is String }
+        func key(_ r: [String: Any]) -> String { (r["user"] as? String ?? "").lowercased() }
+        func about(_ r: [String: Any]) -> String {
+            let name = [r["name"], r["title"]].compactMap { $0 as? String }.first { !$0.isEmpty }
+            let site = r["host"] as? String ?? ""
+            return [name, name?.lowercased() == site.lowercased() ? nil : site].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+        return rows.map { r in
+            let twins = rows.filter { key($0) == key(r) }, id = r["id"] as? Int
+            guard twins.count > 1 else { return Choice(id: id, user: r["user"] as? String ?? "", label: nil) }
+            let same = twins.filter { about($0) == about(r) }.count > 1
+            return Choice(id: id, user: r["user"] as? String ?? "", label: [about(r), same ? id.map { "l\($0)" } : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        }
+    }
+
     /// The login the provider holds allowed once from the phone, while it lasts.
     public static var heldOnce: Int? {
         (status()["once"] as? String).flatMap { Int($0.drop { $0 == "l" }) }
@@ -213,10 +265,17 @@ public enum LoginStore {
 
     /// `newAccount`: a password made for a sign-up. The provider then updates only a login that already
     /// has this exact host, never one for another host of the same site (hopper#2088).
-    public static func save(host: String, user: String, pass: String, by actor: String = Person.id, newAccount: Bool = false) -> Bool {
+    public static func save(host: String, user: String, pass: String, by actor: String = Person.id, newAccount: Bool = false, id: Int? = nil) -> Bool {
         var req: [String: Any] = ["cmd": "save", "host": host, "user": user, "pass": pass, "as": actor]
+        if let id { req["id"] = id }
         if newAccount { req["generated"] = true }
         return (try? call(req)) != nil
+    }
+
+    /// Puts login `id`'s previous password back as its password (a change the site refused, hopper#942).
+    /// The one it replaces goes into the login's history. Neither is shown.
+    public static func restore(id: Int, by actor: String) throws {
+        _ = try call(["cmd": "restore password", "id": id, "as": actor], timeout: 120)
     }
 
     /// Whether a login (as the provider lists it) has this exact host among its websites.

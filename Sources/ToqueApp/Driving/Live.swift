@@ -54,6 +54,7 @@ enum Live {
                 t = found
             }
             if a.options["for"] != nil || a.options["note"] != nil { t.owner = a.owner ?? t.owner; t.note = a.options["note"] ?? t.note }
+            t.handedOver = a.owner == Person.id
             b.setTarget(t.id, a)
             if a.flags.contains("show") { b.show(t) }
             return here(t)
@@ -235,9 +236,11 @@ enum Live {
         // MARK: Navigation
         case "open":
             guard let raw = a[0], let url = Settings.resolve(raw) else { throw CoreError("open ADDRESS") }
-            if a.flags.contains("new") { try keepOut(url, a) }
+            // A tab Claude opened for the user is the user's now: the next page goes in one of Claude's own (hopper#2427).
+            let fresh = a.flags.contains("new") || (a.options["tab"] == nil && b.targetID(a).flatMap { b.tabs[$0] }?.handedOver == true)
+            if fresh { try keepOut(url, a) }
             let t: Tab
-            if a.flags.contains("new") {
+            if fresh {
                 // As `new`: a hidden window of Claude's own, or beside `--tab ID|front` when asked.
                 t = a.options["tab"] != nil ? b.newTab(url: nil, beside: try b.target(a, .read), select: false) : b.newWindow(url: nil, show: false)
                 t.claim(a)
@@ -245,6 +248,7 @@ enum Live {
             } else {
                 t = try b.target(a)
                 if a.options["for"] != nil || a.options["note"] != nil { t.owner = a.owner ?? t.owner; t.note = a.options["note"] ?? t.note }
+                if a.owner == Person.id { t.handedOver = true }
             }
             t.claudeDriving()
             if t.keepsOut(url) { throw CoreError(AgentFiles.refusal) }
@@ -358,6 +362,7 @@ enum Live {
             await wholeLoad(t)
             // Only the page: snapshot coordinates start at the top of the page, below the toolbar.
             let config = WKSnapshotConfiguration()
+            var full = false
             config.rect = CGRect(x: 0, y: 0, width: t.webView.bounds.width, height: t.webView.bounds.height - topInset(t))
             if let loc = a.options["el"] {
                 // One element: its box, after scrolling it into view.
@@ -371,13 +376,7 @@ enum Live {
                 let z = t.webView.pageZoom
                 config.rect = CGRect(x: (o.x + r[0].doubleValue) * z, y: (o.y + r[1].doubleValue) * z, width: r[2].doubleValue * z, height: r[3].doubleValue * z)
             } else if a.flags.contains("full") {
-                // The whole page: WebKit draws past the window when the rect is taller than it.
-                let h = try await Drive.call(t, "return [document.documentElement.scrollWidth, Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)]") as? [NSNumber] ?? []
-                if h.count == 2 {
-                    let z = t.webView.pageZoom
-                    _ = try await Drive.call(t, "window.scrollTo(0, 0); return 1")
-                    config.rect = CGRect(x: 0, y: 0, width: max(t.webView.bounds.width, h[0].doubleValue * z), height: h[1].doubleValue * z)
-                }
+                full = true
             }
             // --labels: the last snapshot's numbers drawn on their elements (hopper#486).
             var boxes: [[Double]] = [], fresh = false
@@ -398,7 +397,7 @@ enum Live {
                 }
                 boxes = (found ?? []).map { $0.map(\.doubleValue) }
             }
-            var image = try await t.webView.takeSnapshot(configuration: config)
+            var image = full ? try await whole(t) : try await t.webView.takeSnapshot(configuration: config)
             if a.flags.contains("toolbar") { image = try windowImage(t, page: image) }
             if !boxes.isEmpty { image = label(image, boxes, zoom: t.webView.pageZoom) }
             guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
@@ -518,7 +517,7 @@ enum Live {
             let bare = here(t)
             var reply = await report(t, a, since: m, bare)
             // What changed inside a web component shows in the outline, not in the count.
-            if let hint, reply.text == bare.text { reply.text += "\n" + hint }
+            if let hint, reply.text == bare.text { reply.text += "\n" + (await cover(t, a) ?? hint) }
             return reply
         case "jsclick":
             let t = try await b.actTarget(a)
@@ -741,11 +740,15 @@ enum Live {
             guard !files.isEmpty else { throw CoreError("upload PATH... [ID]") }
             t.pendingUploads = files
             t.uploadsTaken = 0
-            if let id = ids.first { t.claudeDriving(); nativeClick(t, try await Drive.point(t, [id], a)); try? await Task.sleep(for: .milliseconds(500)) }
+            if let id = ids.first { t.claudeDriving(); nativeClick(t, try await Drive.point(t, [id], a))
+                // Some pages fetch their uploader first, so the chooser comes a while after the click (hopper#580).
+                for _ in 0..<60 where t.pendingUploads != nil { await pause(50) }
+            }
             let used = t.pendingUploads == nil
             let left = files.dropFirst(t.uploadsTaken).map(\.lastPathComponent)
             return Reply(["queued": files.map(\.path), "used": used, "given": used ? t.uploadsTaken : 0],
                          !used ? "Queued \(files.count) file(s) for this page's next file chooser (until it leaves the page, or five minutes)."
+                         + (ids.isEmpty ? "" : " Nothing is uploaded yet: the click opened no file chooser within 3 seconds. Open the page's menu and click its upload again.")
                          : "Gave the page \(t.uploadsTaken) file(s)." + (left.isEmpty ? "" : " The field takes only one; left out: " + left.joined(separator: ", ")))
         case "dialog":
             let t = try await b.actTarget(a)
@@ -758,7 +761,16 @@ enum Live {
             return .text("\(action == "accept" ? "Accepted" : "Dismissed") the \(d.kind.rawValue).")
         case "password new":
             let t = try await b.actTarget(a)
-            let result = try await t.claudeStrongPassword(user: a[0], rules: a.options["rules"], replace: a.flags.contains("replace"))
+            let result = try await t.claudeStrongPassword(user: a[0], rules: a.options["rules"], field: a.options["field"], replace: a.flags.contains("replace"))
+            return Reply(["result": result], result)
+        case "password change":
+            let t = try await b.actTarget(a)
+            let result = a.flags.contains("undo") ? try await t.claudeUndoPasswordChange(user: a[0])
+                : try await t.claudeChangePassword(user: a[0], rules: a.options["rules"])
+            return Reply(["result": result], result)
+        case "signin code":
+            let t = try await b.actTarget(a)
+            let result = try await t.claudeCode(fill: a[0] == "fill", wait: a.flags.contains("wait") ? a.int("timeout", 60) : 0)
             return Reply(["result": result], result)
         case "pin":
             let t = try await b.actTarget(a)
@@ -1148,6 +1160,51 @@ enum Live {
     /// The web view runs under the toolbar; the page starts below it (WebKit's automatic inset).
     static func topInset(_ t: Tab) -> CGFloat {
         max(0, t.webView.convert(t.webView.bounds, to: nil).maxY - (t.webView.window ?? t.window).contentLayoutRect.maxY)
+    }
+
+    /// What lies over the element a click was meant for (a notice, a dialog's shade), if anything (hopper#2416).
+    static func cover(_ t: Tab, _ a: Args) async -> String? {
+        guard a.positional.count == 1, let f = try? await Drive.frame(t, a) ?? .some(nil) else { return nil }
+        let r = try? await Drive.call(t, Locate.library + """
+
+            const e = __toque.one(loc, nth), b = e.getBoundingClientRect();
+            const top = e.getRootNode().elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            if (!top || top === e || e.contains(top) || top.contains(e) || [...(e.labels || [])].some((l) => l.contains(top))) return null;
+            // The largest box around what was hit that does not hold the element too: the notice, not the word in it.
+            let c = top;
+            while (c.parentElement && !c.parentElement.contains(e)) c = c.parentElement;
+            const says = (c.getAttribute('aria-label') || c.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 80);
+            return (c.getAttribute('role') || c.tagName.toLowerCase()) + (c.id ? '#' + c.id : '') + (says ? ' "' + says + '"' : '');
+            """, ["loc": a.positional[0], "nth": a.options["nth"] ?? ""], frame: f?.info) as? String
+        return r.map { "The click did not reach it: it is covered by \($0). Close or answer that first." }
+    }
+
+    /// The whole page as one picture, by way of a PDF of it: that has all of the page, in its screen
+    /// style, and neither scrolls it nor lays it out again (hopper#2476).
+    static func whole(_ t: Tab) async throws -> NSImage {
+        let data = try await t.webView.pdf(configuration: WKPDFConfiguration())
+        guard let provider = CGDataProvider(data: data as CFData), let doc = CGPDFDocument(provider), doc.numberOfPages > 0 else { throw CoreError("snapshot failed") }
+        let pages = (1...doc.numberOfPages).compactMap { doc.page(at: $0) }.map { ($0, $0.getBoxRect(.mediaBox)) }
+        let width = pages.map(\.1.width).max() ?? 0, height = pages.reduce(0) { $0 + $1.1.height }
+        // At the screen's sharpness, less for a page so long that the picture would run to gigabytes.
+        let scale = min(t.window.backingScaleFactor, max(0.25, 60_000 / max(height, 1)))
+        guard width > 0, let c = CGContext(data: nil, width: Int(width * scale), height: Int(height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                                           space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw CoreError("the page is too large for one picture; `\(Brand.cli) pdf` saves it")
+        }
+        c.setFillColor(t.webView.underPageBackgroundColor.usingColorSpace(.sRGB)?.cgColor ?? .white)
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        c.scaleBy(x: scale, y: scale)
+        var top = height
+        for (page, box) in pages {
+            top -= box.height
+            c.saveGState()
+            c.translateBy(x: -box.minX, y: top - box.minY)
+            c.drawPDFPage(page)
+            c.restoreGState()
+        }
+        guard let image = c.makeImage() else { throw CoreError("snapshot failed") }
+        return NSImage(cgImage: image, size: NSSize(width: width, height: height))
     }
 
     static func nativeClick(_ t: Tab, _ p: CGPoint, _ phases: [NSEvent.EventType] = [.mouseMoved, .leftMouseDown, .leftMouseUp]) {
