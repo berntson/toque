@@ -5,7 +5,7 @@
 <h1 align="center">Toque</h1>
 
 <p align="center">
-  A small, fast Mac browser for you and your AI agent.
+  A small, fast browser for you and your AI agent, on the Mac and iPhone.
   <br>
   <a href="#try-it">Try it</a> · <a href="docs/GUIDE.md">Guide</a> · <a href="docs/DRIVING.md">For agents</a> · <a href="docs/ARCHITECTURE.md">How it's built</a>
 </p>
@@ -60,8 +60,13 @@ arrive with macOS, and an app that is only the part you see.
 
 ## Try it
 
+| | Ready to install | Build it from the code here |
+|---|---|---|
+| **Mac** | [Yes](../../releases/latest), signed and checked by Apple | Xcode 27 or its Command Line Tools; no Apple developer account |
+| **iPhone** | Not yet | A Mac with Xcode 27; a free Apple account will do to put it on your own phone |
+
 **[Download Toque](../../releases/latest)** for a Mac with Apple silicon and macOS 15 or later:
-open the disk image and drag Toque to Applications.
+open the disk image and drag Toque to Applications. It's signed and notarized, so macOS only asks once whether you meant to open it.
 
 **Or build it yourself**, which is the way to go if you want to change it. You need Xcode 27 or its Command Line
 Tools (`xcode-select --install`), and no Apple developer account. This
@@ -81,7 +86,11 @@ to your agent and ask it to set things up.
 ## On your iPhone
 
 There's an iPhone version too, new and still rough: the same blocking, dark pages and bookmarks in an app made for a
-hand, and the ad blocker for Safari on its own if that's all you want. [How to build it](docs/IPHONE.md).
+hand, and the ad blocker for Safari on its own if that's all you want. There's no download for it yet, so you build it
+yourself: [what you need, and how](docs/IPHONE.md#building).
+
+The two don't sync. Bookmarks and settings go from one to the other [in a file](docs/IPHONE.md#from-the-mac) you send
+across, by AirDrop for instance.
 
 ## A word of warning
 

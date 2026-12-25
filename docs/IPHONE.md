@@ -55,6 +55,9 @@ No history, cookies, logins or anything about signing in goes along (`Carry.swif
 
 ## Building
 
+There is no ready-made iPhone app to download, as there is for the Mac: Apple lets an app onto other people's phones only
+through the App Store or TestFlight. So you build it, on a Mac, and sign it with your own Apple account. A free one will do.
+
 You need Xcode 27 itself, not only its Command Line Tools, with its iOS part (Xcode › Settings › Components), and for a phone, iOS 26.2 or later.
 The scripts use a simulator called iPhone 17; `scripts/ios.sh run "iPhone 18 Pro"` uses another (`xcrun simctl list devices available`).
 
