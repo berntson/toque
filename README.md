@@ -50,22 +50,13 @@ sites' cookies out.
 There's no account and no telemetry. Your history and bookmarks are an ordinary database on your own Mac, and your
 saved passwords are in its keychain, behind Touch ID.
 
-## Secure underneath
-
-Most of the security is WebKit's. Pages run in Apple's sandbox, dangerous sites get the same warning as in Safari, and fixes to the
-engine come with macOS, so keep your Mac up to date.
-
-Toque adds what goes around that. Your logins work only on the site they were saved for. It asks before a page
-loads without encryption, opens another app or saves a file by itself. You can see everything your agent did, and stop it with
-one key. [The security page](docs/SECURITY.md) has the whole list, and what isn't covered.
-
 ## Small, and built for speed
 
 The whole app is under 10 MB. Chrome and Firefox each take up hundreds.
 
 That's because every Mac already comes with a very good browser engine: WebKit, the one behind Safari. Toque
-uses it instead of packing its own. You get Apple's work on speed and battery life, engine updates that
-arrive with macOS, and an app that is only the part you see.
+uses it instead of packing its own. You get [full, modern security](docs/SECURITY.md), Apple's work on speed and
+battery life, engine updates that arrive with macOS, and an app that is only the part you see.
 
 ## Try it
 
