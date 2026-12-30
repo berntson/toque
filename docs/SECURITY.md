@@ -70,7 +70,7 @@ An AI agent can drive this browser, which other browsers don't have to plan for.
 
 ## If you find a hole
 
-Please [report it privately](../../../security/advisories/new), not in an issue, which anyone can read. Only the
-author sees the report, and we can talk it over there. If it is in WebKit, [tell Apple](https://security.apple.com). The latest version is the only one that gets fixes.
+Please report it privately: on GitHub, open this project's **Security** tab and choose **Report a vulnerability**. Only the author sees
+the report, and we can talk it over there. Please don't put it in an issue, which anyone can read. If it is in WebKit, [tell Apple](https://security.apple.com). The latest version is the only one that gets fixes.
 
 The details, with the reasons, are in the [spec](SPEC.md#security).
