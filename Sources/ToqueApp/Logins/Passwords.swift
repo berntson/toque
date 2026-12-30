@@ -374,10 +374,11 @@ extension Tab {
     private static var loadFilled: [String: (at: Date, declined: Bool)] = [:]
 
     /// On a page load (logins.fillOnLoad, 31 October 2026): an ordinary sign-in page with a
-    /// saved login comes up filled, username and password, and is never sent. Unlocked, it fills at
-    /// once. Locked, the user's visible tab asks Touch ID once (one unlock lasts a while, so the next
-    /// pages fill quietly); Claude's tabs and hidden windows don't ask. A sign-up form (a new-password
-    /// field) and sites in logins.autoSignIn are left alone.
+    /// saved login comes up with the username in, and is never sent. The password waits for the user's first
+    /// click or key on the page (`fillAtTouch`), or the Touch ID that is asked for it: until then any script on the
+    /// page, an advert's too, could read it (hopper#2577). Locked, the user's visible tab asks Touch ID once (one unlock lasts a
+    /// while, so the next pages fill quietly); Claude's tabs and hidden windows don't ask. A sign-up form
+    /// (a new-password field) and sites in logins.autoSignIn are left alone.
     func fillOnLoad(tries: Int = 10, as known: String? = nil) async {
         guard Settings.bool("logins.fillOnLoad"), !isPrivate, let host = secureHost,
               !Settings.list("logins.autoSignIn").contains(host),
@@ -410,22 +411,38 @@ extension Tab {
         let wantsPassword = found[1] && LoginStore.hasPassword(host: host, user: user)
         if let t = Tab.loadFilled[host], Date().timeIntervalSince(t.at) < (t.declined ? 600 : 20) { return }
         Tab.loadFilled[host] = (Date(), false)
-        guard wantsPassword else {
-            if found[0] { await fillLogin(user: user, pass: "", submit: false, on: "https://\(host)") }
-            return
-        }
-        if let pass = await Task.detached(operation: { LoginStore.password(host: host, user: user) }).value {
-            guard secureHost == host else { return }
-            await fillLogin(user: user, pass: pass, submit: false, on: "https://\(host)")
-            return
-        }
         if found[0] { await fillLogin(user: user, pass: "", submit: false, on: "https://\(host)") }
+        guard wantsPassword, secureHost == host else { return }
+        if await Task.detached(operation: { LoginStore.isUnlocked }).value {
+            if secureHost == host { firstTouch = (host, user) }
+            return
+        }
         guard owner == Person.id, window.isVisible, window.alphaValue > 0, !ghost else { return }
         guard await Unlock.check(reason: "fill your login for \(host) as \(user)") else {
             Tab.loadFilled[host] = (Date(), true); return
         }
         guard let pass = try? await Unlock.secret(host: host, user: user), secureHost == host else { return }
         await fillLogin(user: user, pass: pass, submit: false, on: "https://\(host)")
+    }
+
+    /// Puts the password in at the user's first click or key on the page, and leaves the keyboard where it was. Not
+    /// over a password already there, nor beside another username. Locked since, it stays out: a click in the field asks.
+    func fillAtTouch(_ login: (host: String, user: String)) async {
+        let (host, user) = login
+        guard signInSheet == nil, loginMenu == nil,
+              let pass = await Task.detached(operation: { LoginStore.password(host: host, user: user) }).value, secureHost == host else { return }
+        let (has, frame) = await loginFormFrame(user: user)
+        guard has else { return }
+        lastFilledLogin = (host, user, pass)
+        codeLogin = (host, user, Date())
+        let js = rightPageJS + loginFormJS + putJS + """
+            const f = findLogin(), u = f.username && f.username.value.trim().toLowerCase();
+            if (!f.password || f.password.value || isNewPassword(f.password) || (u && u !== user.toLowerCase())) return;
+            const was = document.activeElement;
+            secret([f.password]); put(f.password, pass);
+            if (was && was !== document.body && was !== f.password) was.focus();
+            """
+        _ = try? await webView.callAsyncJavaScript(js, arguments: ["user": user, "pass": pass, "origin": Tab.origin(of: frame) ?? "https://\(host)"], in: frame, contentWorld: .defaultClient)
     }
 
     // MARK: Sign-in routes

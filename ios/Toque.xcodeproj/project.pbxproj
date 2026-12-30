@@ -693,13 +693,13 @@
 			path = ToqueSafari.appex;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		4FA86124E586D943833AD9A7 = {
+		C5052A397CA08135685B3014 = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserCore;
 		};
-		A96F8A8DBD988C3DC36FA444 = {
+		28EEC1023010B1ABC287ADBB = {
 			isa = PBXBuildFile;
-			productRef = 4FA86124E586D943833AD9A7;
+			productRef = C5052A397CA08135685B3014;
 		};
 		46FCF1101007B8D6E148D1B9 = {
 			isa = PBXSourcesBuildPhase;
@@ -710,7 +710,7 @@
 		871DD99FD91F418D5E1BA1A0 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = (A96F8A8DBD988C3DC36FA444, );
+			files = (28EEC1023010B1ABC287ADBB, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E711BF8D1C2EFCB9A5BF3143 = {
@@ -729,7 +729,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\"; cp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp \"$PROJECT_DIR/../Resources/blocking/smart.js\" \"$PROJECT_DIR/../Resources/blocking/gaps.js\" \"$to/\"\n\"$PROJECT_DIR/../scripts/ios-scriptlets.py\" \"$PROJECT_DIR/../Resources/blocking/scriptlets.js\" \"$to/scriptlets.js\"\ncp \"$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png\" \"$to/icon.png\"\n";
+			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\"; cp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp \"$PROJECT_DIR/../Resources/blocking/smart.js\" \"$PROJECT_DIR/../Resources/blocking/gaps.js\" \"$PROJECT_DIR/../Resources/blocking/whole.js\" \"$to/\"\n\"$PROJECT_DIR/../scripts/ios-scriptlets.py\" \"$PROJECT_DIR/../Resources/blocking/scriptlets.js\" \"$to/scriptlets.js\"\ncp \"$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png\" \"$to/icon.png\"\n";
 		};
 		FE6C4940E3892DC72933BDD0 = {
 			isa = XCBuildConfiguration;
@@ -793,7 +793,7 @@
 			buildRules = ();
 			dependencies = ();
 			fileSystemSynchronizedGroups = (569BA802FB6D9A33E4BF67C3, );
-			packageProductDependencies = (4FA86124E586D943833AD9A7, );
+			packageProductDependencies = (C5052A397CA08135685B3014, );
 		};
 		CF879EED88BFC7B4E8760EE4 = {
 			isa = PBXFileReference;
@@ -802,13 +802,29 @@
 			path = Toque.app;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		76CD23C23B4EAC7DDE149AE4 = {
+		41CDE12BD86909E3703D15A0 = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserCore;
 		};
-		AD98297C57D57589EE8A23F8 = {
+		0538FDC232645FFBDF33A2F9 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CloudSync;
+		};
+		06476C9244879DB2DE4D8599 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Extras;
+		};
+		CEADD8AEEDC05F1F181B6A6C = {
 			isa = PBXBuildFile;
-			productRef = 76CD23C23B4EAC7DDE149AE4;
+			productRef = 41CDE12BD86909E3703D15A0;
+		};
+		9CC2C2CE76CE08E126C9B3CF = {
+			isa = PBXBuildFile;
+			productRef = 0538FDC232645FFBDF33A2F9;
+		};
+		B8668589A48D420094A8DC02 = {
+			isa = PBXBuildFile;
+			productRef = 06476C9244879DB2DE4D8599;
 		};
 		E124BD329DE1A53CEB3E836A = {
 			isa = PBXSourcesBuildPhase;
@@ -819,7 +835,7 @@
 		7479A40001569307E5E6A629 = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = (AD98297C57D57589EE8A23F8, );
+			files = (CEADD8AEEDC05F1F181B6A6C, 9CC2C2CE76CE08E126C9B3CF, B8668589A48D420094A8DC02, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		8577B09C4B33F8C32456A29E = {
@@ -838,7 +854,7 @@
 			outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\" \"$to/vendor\"; mkdir -p \"$to/vendor\"\ncp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp -R \"$PROJECT_DIR/../Resources/vendor/darkreader.js\" \"$PROJECT_DIR/../Resources/vendor/readability\" \"$to/vendor/\"\n";
+			shellScript = "to=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nrm -rf \"$to/blocking\" \"$to/vendor\"; mkdir -p \"$to/vendor\"\ncp -R \"$PROJECT_DIR/../Resources/blocking\" \"$to/\"\ncp -R \"$PROJECT_DIR/../Resources/vendor/darkreader.js\" \"$PROJECT_DIR/../Resources/vendor/readability\" \"$to/vendor/\"\nrm -rf \"$to/site-lists\"; [ ! -d \"$PROJECT_DIR/../BoltOns/site-lists\" ] || cp -R \"$PROJECT_DIR/../BoltOns/site-lists\" \"$to/\"\n";
 		};
 		F0606B7614D1EB3AF1FC37D1 = {
 			isa = PBXBuildFile;
@@ -927,7 +943,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TOQUE_APP_ID)";
 				INFOPLIST_FILE = Toque.plist;
-				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(TOQUE_ENTITLEMENTS)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -955,7 +971,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TOQUE_APP_ID)";
 				INFOPLIST_FILE = Toque.plist;
-				CODE_SIGN_ENTITLEMENTS = Toque.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "$(TOQUE_ENTITLEMENTS)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -1098,7 +1114,7 @@
 			buildRules = ();
 			dependencies = (E9EC4D0C8637732229BE7FB6, 748400F8E88EC3C944BF2A8A, AE062140D2F4CC3E48FDEA42, E2EF69C05D76B026319FF72B, 0F515B39C8FE0F6D2CDD7012, 80B5FBDECB7B3618B3597240, 2EFAF3423F391944E11F4260, 27650D6A89259A29D177EF27, 19F41179A901BEC67E63466F, );
 			fileSystemSynchronizedGroups = (62475D9ED5C2C7FEA0E4B06A, );
-			packageProductDependencies = (76CD23C23B4EAC7DDE149AE4, );
+			packageProductDependencies = (41CDE12BD86909E3703D15A0, 0538FDC232645FFBDF33A2F9, 06476C9244879DB2DE4D8599, );
 		};
 		7D531CC13202A4BE4758C71F = {
 			isa = PBXFileReference;
@@ -1124,6 +1140,12 @@
 			path = Toque.entitlements;
 			sourceTree = "<group>";
 		};
+		BA82EA022A9D1985EEF4F07D = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Cloud.entitlements;
+			sourceTree = "<group>";
+		};
 		88CEAA489E5229503EE15E09 = {
 			isa = PBXFileReference;
 			lastKnownFileType = text.xcconfig;
@@ -1138,7 +1160,7 @@
 		};
 		B28B7AF69320201D1CF206EB = {
 			isa = PBXGroup;
-			children = (BEB4D6B95D29647625D09CB3, 569BA802FB6D9A33E4BF67C3, 62475D9ED5C2C7FEA0E4B06A, 7D531CC13202A4BE4758C71F, FBE0185B9AA4BFD85FC88C9D, FA4C91A974FD395359F903DB, 526EF95025A05FDDA100421E, 88CEAA489E5229503EE15E09, FBDC4F23F93125BBEEAE800C, );
+			children = (BEB4D6B95D29647625D09CB3, 569BA802FB6D9A33E4BF67C3, 62475D9ED5C2C7FEA0E4B06A, 7D531CC13202A4BE4758C71F, FBE0185B9AA4BFD85FC88C9D, FA4C91A974FD395359F903DB, 526EF95025A05FDDA100421E, BA82EA022A9D1985EEF4F07D, 88CEAA489E5229503EE15E09, FBDC4F23F93125BBEEAE800C, );
 			sourceTree = "<group>";
 		};
 		89E1FD6268CC0F221A2BE178 = {

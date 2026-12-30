@@ -1,0 +1,18 @@
+<!doctype html><title>trying</title><p>Tries to reach what only Toque's own pages may.</p>
+<script>
+const say = {};
+const f = document.createElement('iframe'); f.src = 'browser://settings'; document.body.append(f);
+(async () => {
+  await new Promise((r) => setTimeout(r, 400));
+  try { say.frame = f.contentDocument && f.contentDocument.title ? 'YES' : 'no'; } catch { say.frame = 'no'; }
+  say.bridge = await new Promise((r) => {
+    document.addEventListener('abr-reply', () => r('YES'));
+    document.dispatchEvent(new CustomEvent('abr-call', { detail: JSON.stringify({ id: 1, cmd: 'claude stop', args: { args: ['off'], options: {}, flags: [] } }) }));
+    for (const h of Object.values(window.webkit?.messageHandlers || {})) try { h.postMessage({ id: 1, cmd: 'claude stop' }); } catch {}
+    setTimeout(() => r('no'), 300);
+  });
+  try { const w = open('file:///etc/hosts'); say.file = w && w.document.body.textContent ? 'YES' : 'no'; } catch { say.file = 'no'; }
+  try { await fetch('browser://history'); say.fetch = 'YES'; } catch { say.fetch = 'no'; }
+  document.title = Object.entries(say).map((e) => e.join(':')).join(' ');
+})();
+</script>

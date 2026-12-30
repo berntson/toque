@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>What Claude Did</title><link rel="stylesheet" href="common.css"><link rel="stylesheet" href="look.css" data-look></head>
+<body>
+<main class="page">
+  <header class="top"><span class="meta" id="count"></span><span class="spacer"></span><button id="stop" hidden></button></header>
+  <div id="nav"></div>
+  <div class="toolbar"><input type="search" id="q" placeholder="Search" autofocus></div>
+  <div id="list"></div>
+</main>
+<script src="common.js"></script>
+<script>
+  $('#nav').innerHTML = nav('actions');
+  const words = { open: 'Opened', new: 'Opened', click: 'Clicked', type: 'Typed', fill: 'Filled in', key: 'Pressed', eval: 'Ran a script', text: 'Read', read: 'Read', snapshot: 'Read', source: 'Read', code: 'Read', shot: 'Took a picture', upload: 'Chose a file', download: 'Downloaded', close: 'Closed', back: 'Went back', reload: 'Reloaded', signin: 'Asked to sign in' };
+  const first = (s) => s[0].toUpperCase() + s.slice(1);
+  let latest = 0, on = false;
+  async function draw() {
+    const mine = ++latest, [rows, stop] = await Promise.all([call('actions', $('#q').value.trim().split(/\s+/).filter(Boolean), { limit: '500' }), call('claude stop')]);
+    if (mine !== latest) return;
+    on = stop.on;
+    $('#stop').hidden = false; $('#stop').textContent = on ? 'Let Claude Continue' : 'Stop Claude';
+    $('#count').textContent = rows.length === 500 ? '500 most recent' : '';
+    if (!rows.length) { $('#list').innerHTML = `<div class="empty">${$('#q').value ? 'No matches' : 'Nothing yet'}</div>`; return; }
+    const days = new Map();
+    for (const r of rows) { const d = dayLabel(r.at); if (!days.has(d)) days.set(d, []); days.get(d).push(r); }
+    $('#list').innerHTML = [...days].map(([day, rs]) => `<section class="card"><h2>${esc(day)}</h2>${rs.map((r) => {
+      const what = words[r.cmd] || first(r.cmd), named = r.what && `“${r.what}”`, rest = r.cmd === 'type' && named ? `“${(r.args || [''])[0]}” in ${named}` : named ? named : ['text', 'read', 'snapshot', 'source', 'code', 'open', 'new'].includes(r.cmd) ? '' : r.says.slice(r.cmd.length).trim();
+      return `<div class="row"><div class="when">${ago(r.at)}</div>${r.page ? badge(r.page) : ''}
+        <div class="main"><div class="title" title="${esc(r.says)}">${esc(what)}${rest ? ' ' + esc(rest) : ''}</div><div class="sub">${esc(r.private ? 'Private window' : r.page || '')}</div></div>
+        ${r.error ? `<span class="tag" title="${esc(r.error)}">Failed</span>` : ''}</div>`;
+    }).join('')}</section>`).join('');
+  }
+  $('#q').addEventListener('input', debounce(draw));
+  $('#stop').addEventListener('click', async () => { await call('claude stop', [on ? 'off' : 'on']); draw(); });
+  window.onBrowserChanged = debounce((t) => { if (t.includes('actions')) draw(); }, 400);
+  draw();
+</script>
+</body>
+</html>

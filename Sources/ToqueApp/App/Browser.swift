@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import CloudSync
 import WebKit
 
 // The browser as a whole: every tab, which tab Claude is working in, the session, closed tabs,
@@ -94,6 +95,7 @@ final class Browser: NSObject {
                 newWindow(url: startURL, show: true)
             }
         }
+        startSyncing()
         sessionTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             MainActor.assumeIsolated { Browser.shared.saveSession() }
         }
@@ -296,7 +298,7 @@ final class Browser: NSObject {
                 if due { guard (try? own.backup()) != nil else { return } }
                 // Old history goes (`history.keep`) only while a copy less than a day old has it, whoever
                 // made that copy: every visit old enough to go was in the file by then.
-                if let days = Settings.historyDays { _ = try? own.forgetHistory(olderThanDays: days, apply: true) }
+                if let days = Settings.historyDays { _ = try? own.forgetHistory(olderThanDays: days, apply: true, expired: true) }
             }
         }
         check()
@@ -441,7 +443,7 @@ final class Browser: NSObject {
         t.window.tabGroup?.selectedWindow = t.window
         t.window.makeKeyAndOrderFront(nil)
         for w in t.window.tabbedWindows ?? [t.window] { tab(for: w)?.updateSound() }
-        t.showDialog()
+        t.showDialogSoon()
     }
 
     /// The Window menu lists windows, as Safari's does: each window once, by its front tab. AppKit
@@ -490,6 +492,14 @@ final class Browser: NSObject {
 
     var canReopen: Bool { !closed.isEmpty }
     var reopensWindow: Bool { closed.last?.window != nil }
+
+    /// The user's Stop, and its end: what is running fails at its next step (`Drive.call`), pages Claude is loading stop,
+    /// and every command is refused until then. Its tabs stay, for the user to look at.
+    func stopClaude(_ stop: Bool) {
+        AgentStop.set(stop)
+        if stop { for t in tabs.values where t.currentDriver == "claude" { t.webView.stopLoading() } }
+        pages.notify(["actions"])
+    }
 
     func reopenClosed() {
         guard let last = closed.last else { NSSound.beep(); return }
@@ -587,6 +597,47 @@ final class Browser: NSObject {
         return true
     }
 
+    // MARK: Other devices (docs/SYNC.md)
+
+    /// Bookmarks, history, tabs and choices kept the same through iCloud, when the user has turned it on.
+    private func startSyncing() {
+        Syncer.shared.inFront = { NSApp.isActive }
+        Syncer.shared.start(store, name: Host.current().localizedName ?? "Mac", kind: "mac", tabs: { [weak self] in
+            // The user's own windows as they would come back at the next start: no private ones, no Claude's, no profile's.
+            let mine = self?.windows.filter { self?.isUsers($0) == true }.flatMap { $0 } ?? []
+            return .init(mine.filter { $0.owner == Person.id && !$0.isPrivate && Stores.profileName($0.webView.configuration.websiteDataStore) == nil }
+                .compactMap { t in t.webView.url.map { ($0.absoluteString, t.webView.title ?? "") } })
+        }, arrived: { [weak self] in
+            self?.changed(Array($0.subtracting(["page"])))
+            if $0.contains("page") { self?.openSent() }
+        })
+        if Settings.bool("sync.icloud"), Sync.isAvailable, Sync.folder == nil { NSApp.registerForRemoteNotifications() }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Browser.shared.openSent(); Syncer.shared.fetch() }
+        }
+    }
+
+    /// Pages sent from another device: new tabs beside the user's own, not in front of what they are reading.
+    /// With no window of theirs open, they wait for one.
+    private func openSent() {
+        for p in Syncer.shared.pages {
+            guard let beside = windows.first(where: { isUsers($0) && $0.first?.isPrivate == false })?.last else { return }
+            newTab(url: p.url, beside: beside, select: false)
+            saveSession()   // kept before it is ticked off
+            Syncer.shared.opened(p)
+        }
+    }
+
+    /// Sends a tab's page to another device: the one named, or the only one.
+    func send(_ url: String, title: String, to name: String?) throws -> String {
+        let all = Syncer.shared.devices
+        let hits = name.map { n in all.filter { $0.id == n || $0.name.localizedCaseInsensitiveContains(n) || (n.lowercased() == "phone" && $0.kind == "iphone") } } ?? all
+        guard let d = hits.first else { throw CoreError(all.isEmpty ? "no other device yet: turn syncing on there too (`\(Brand.cli) sync`)" : "no device called \(name ?? ""); there are \(all.map(\.name).joined(separator: ", "))") }
+        guard hits.count == 1 else { throw CoreError("which one? --to \(hits.map(\.name).joined(separator: ", "))") }
+        try Syncer.shared.send(url, title: title, to: d.id)
+        return d.name
+    }
+
     // MARK: Settings and outside changes
 
     private func watchSettings() {
@@ -613,6 +664,8 @@ final class Browser: NSObject {
                 if spare != nil, spare?.webView.url?.absoluteString.hasPrefix(startURL.absoluteString) == false { dropSpare() }
                 lastSettings = now
                 content.settingsChanged()
+                if Settings.bool("sync.icloud"), Sync.isAvailable, Sync.folder == nil { NSApp.registerForRemoteNotifications() }
+                Syncer.shared.settingsChanged()
                 SessionCookies.changed()
                 for t in tabs.values { t.applySettings(); t.applySite() }
                 GhostKeeper.shared.refresh()
@@ -628,6 +681,7 @@ final class Browser: NSObject {
         if topics.contains("settings"), Settings.bool("developer.network") { for t in tabs.values { NetLog.attach(t) } }
         if topics.contains("bookmarks") || topics.contains("history") { for t in tabs.values { t.refreshBookmarkState() } }
         if !topics.isEmpty { pages.notify(topics) }
+        if !Set(topics).isSubset(of: ["sync", "tabs"]) { Syncer.shared.poke() }
     }
 }
 

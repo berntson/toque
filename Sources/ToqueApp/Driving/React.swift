@@ -169,12 +169,15 @@ extension Live {
             return
         }
         NetLog.count(t)
+        // A warning that comes up is the end of it; one on the page being left goes when the next arrives.
+        let old = t.warningView
+        func warned() -> Bool { t.warningView.map { $0 !== old } ?? false }
         let awaited = t.awaited
         // However this ends, nobody waits for that navigation again.
         defer { if t.awaited === awaited { t.awaited = nil } }
         if awaited == nil, !t.leaving { await pause(100) }   // one the page starts by itself
         var idle: Date?
-        while Date() < deadline, t.dialog == nil, t.leaving || (t.awaited != nil && t.committed !== t.awaited) {
+        while Date() < deadline, t.dialog == nil, !warned(), t.leaving || (t.awaited != nil && t.committed !== t.awaited) {
             // A move within the page (#part, or back over a pushState) never arrives as a new one.
             if t.leaving || t.webView.isLoading { idle = nil } else {
                 idle = idle ?? Date()
@@ -183,7 +186,7 @@ extension Live {
             await pause(8)
         }
         var loaded: Date?, parsed: Date?
-        while Date() < deadline, t.dialog == nil, !t.leaving {
+        while Date() < deadline, t.dialog == nil, !warned(), !t.leaving {
             let p = await pulse(t), busy = !NetLog.pending(t).isEmpty
             if !t.webView.isLoading {
                 loaded = loaded ?? Date()
@@ -198,7 +201,7 @@ extension Live {
             await pause(12)
         }
         // The page moved on by itself (a redirect in script): that one, in the time left.
-        if t.leaving, Date() < deadline { await settle(t, timeout: deadline.timeIntervalSinceNow, navigating: true) }
+        if t.leaving, !warned(), Date() < deadline { await settle(t, timeout: deadline.timeIntervalSinceNow, navigating: true) }
     }
 
     /// For a picture or PDF of a page Claude is driving: its images too, within reason.

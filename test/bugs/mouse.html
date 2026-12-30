@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mouse page</title>
+<style>body { margin: 0 } #box { width: 500px; height: 420px; background: #ddd; user-select: none }</style></head>
+<body>
+<div id="box"></div>
+<iframe id="f" width="500" height="150" srcdoc="<body style='height:140px'><script>window.n = 0; for (const t of ['mousemove', 'pointermove']) window.addEventListener(t, () => n++, true)</script>"></iframe>
+<script>
+  let moves = 0, drag = false, over = false, own = 0, down = false;
+  window.addEventListener('mousedown', () => { down = true; }, true); window.addEventListener('mouseup', () => { down = false; }, true);
+  for (const t of ['mousemove', 'pointermove']) window.addEventListener(t, (e) => {
+    if (!e.isTrusted) own++; else if (e.buttons || down) drag = true; else moves++;
+  }, true);
+  box.addEventListener('mouseover', () => { over = true; });
+  const seen = () => ({ moves, over, drag, frame: f.contentWindow.n });
+  const made = () => { own = 0; box.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); return own; };
+  const rewrite = () => {
+    document.open();
+    document.write('<body style="height:400px">New<script>window.late = 0; setTimeout(() => addEventListener("mousemove", () => late++, true), 0)<\/script>');
+    document.close();
+  };
+</script>
+</body></html>

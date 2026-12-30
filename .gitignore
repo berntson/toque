@@ -5,4 +5,4 @@ bin/
 *.png
 !docs/images/*.png
 ios/Mine.xcconfig
-BoltOns/
+/BoltOns/

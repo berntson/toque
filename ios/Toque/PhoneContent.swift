@@ -17,7 +17,7 @@ final class PhoneContent: NSObject {
     @ObservationIgnored private var lists: [WKContentRuleList] = []
     @ObservationIgnored private var siteRules: SiteRules?
     @ObservationIgnored private var cleaner = URLCleaner(texts: [URLCleaner.builtIn])
-    @ObservationIgnored private var inUse = Blocklists.active.map(\.id)
+    @ObservationIgnored private var inUse = Blocklists.converted
     @ObservationIgnored private var with = Set<ObjectIdentifier>()   // controllers that have the lists
     @ObservationIgnored private lazy var darkReader = PageScripts.darkLibrary((try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("vendor/darkreader.js"), encoding: .utf8)) ?? "")
     @ObservationIgnored private var fixed: [WKUserScript] = []
@@ -47,7 +47,7 @@ final class PhoneContent: NSObject {
         if fixed.isEmpty { refresh() }
         fixed.forEach(ucc.addUserScript)
         if !t.own.isEmpty { ucc.addUserScript(WKUserScript(source: "window.__abrDark && window.__abrDark(\(config(t)));", injectionTime: .atDocumentStart, forMainFrameOnly: false, in: darkWorld)) }
-        guard on, Settings.bool("blocking.cosmetic"), let p = siteRules?.page(url), !p.isEmpty else { return }
+        guard on, Settings.bool("blocking.cosmetic"), let p = siteRules?.page(url, whole: blocksPaywalls(host, t)), !p.isEmpty else { return }
         for code in PageScripts.page(p) { ucc.addUserScript(WKUserScript(source: code, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page)) }
         if let hide = PageScripts.hiding(p) { ucc.addUserScript(WKUserScript(source: hide, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: blockWorld)) }
     }
@@ -60,6 +60,10 @@ final class PhoneContent: NSObject {
 
     func blockingOn(_ host: String, _ t: PhoneTab?) -> Bool {
         (phone.site(host, "block", in: t) as? String).map { $0 == "on" } ?? Settings.bool("blocking.enabled")
+    }
+
+    func blocksPaywalls(_ host: String, _ t: PhoneTab?) -> Bool {
+        (phone.site(host, "paywalls", in: t) as? String).map { $0 == "on" } ?? Settings.bool("blocking.paywalls")
     }
 
     func darkOn(_ t: PhoneTab, host: String? = nil) -> Bool {
@@ -95,8 +99,8 @@ final class PhoneContent: NSObject {
     // MARK: The lists
 
     func settingsChanged() {
-        let now = Blocklists.active.map(\.id)
-        if now != inUse { inUse = now; convert() }
+        let now = Blocklists.using
+        if now != inUse { inUse = now; if Blocklists.converted != now { convert() } }
     }
 
     /// Converts the downloaded lists again, for a change of rules or of which lists are used.
@@ -178,7 +182,8 @@ final class PhoneContent: NSObject {
     /// What the Safari extensions need besides the lists: where blocking is off.
     private func share() {
         let sites = ((try? phone.store.sites()) ?? []).compactMap { s in (s["settings"] as? [String: Any])?["block"].map { (s["host"] as? String ?? "", "\($0)") } }
-        let d: [String: Any] = ["enabled": Settings.bool("blocking.enabled"), "cosmetic": Settings.bool("blocking.cosmetic"), "sites": Dictionary(sites, uniquingKeysWith: { a, _ in a })]
+        let d: [String: Any] = ["enabled": Settings.bool("blocking.enabled"), "cosmetic": Settings.bool("blocking.cosmetic"), "paywalls": Settings.bool("blocking.paywalls"), "sites": Dictionary(sites, uniquingKeysWith: { a, _ in a }),
+                                "paywallSites": Dictionary(((try? phone.store.sites()) ?? []).compactMap { s in ((s["settings"] as? [String: Any])?["paywalls"] as? String).map { (s["host"] as? String ?? "", $0) } }, uniquingKeysWith: { a, _ in a })]
         let data = Data(JSON.string(d).utf8), file = Paths.cache.appendingPathComponent("safari.json")
         guard data != (try? Data(contentsOf: file)) else { return }
         try? data.write(to: file, options: .atomic)
@@ -212,7 +217,7 @@ extension PhoneContent: WKScriptMessageHandlerWithReply {
         case "block":
             reply(nil, nil)
             guard let u = (m.body as? String).flatMap(URL.init), let top = web.url, blockingOn(top.host()?.lowercased() ?? "", t), Settings.bool("blocking.cosmetic"),
-                  let p = siteRules?.page(u, top: top), !p.isEmpty else { return }
+                  let p = siteRules?.page(u, top: top, whole: blocksPaywalls(top.host()?.lowercased() ?? "", t)), !p.isEmpty else { return }
             for code in PageScripts.page(p) { web.evaluateJavaScript(code + "\n;undefined", in: m.frameInfo, in: .page) { _ in } }
             if let hide = PageScripts.hiding(p) { web.evaluateJavaScript(hide + ";undefined", in: m.frameInfo, in: blockWorld) { _ in } }
         case "darkFetch":

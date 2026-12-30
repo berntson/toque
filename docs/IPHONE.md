@@ -35,6 +35,11 @@ Settings › Blocking in Safari opens the way there. In Settings › Apps › Sa
 - A page's own scripts can run before the extension is answered (some 10 ms, a second on Safari's first page), so the
   few scriptlets that must stop an inline script cannot always do it there. Toque itself has no such gap.
 
+## With the Mac
+
+In a copy signed for iCloud, Settings › Sync with iCloud keeps bookmarks, history, tabs and choices the same on both, and
+sends pages from one to the other: [SYNC.md](SYNC.md). Without it, or to do it once, there is a file.
+
 ## From the Mac
 
 `toque carry export FILE` writes the bookmarks, blocking rules, keyword searches and choices about sites, dark pages
@@ -44,11 +49,11 @@ No history, cookies, logins or anything about signing in goes along (`Carry.swif
 
 ## Not there
 
-- **Live syncing** with the Mac. It would go through iCloud, which needs a paid developer team; the file does until it is built.
 - **An agent in the window.** iOS lets no app be driven from outside, in the background or otherwise. Shortcuts can
   open pages and run the data commands.
 - **Fingerprinting protection.** The Mac turns on WebKit's own by a private method; the App Store allows only public ones,
   and there is no public one (checked in the iOS 27.3 headers). `site HOST fingerprinting` is kept and carried, but does nothing here.
+- **Following the mouse** (`privacy.blockMouseMoves`): a finger only moves while it touches, so there is nothing to hide; `site HOST mousemoves` is kept and carried.
 - **Saved logins** from the Mac's password manager. iPhone's own password filling works in pages.
 - **Being the default browser.** Apple grants the entitlement on request
   (`com.apple.developer.web-browser`); without it Toque is not in that list. Passkeys in pages need it too.
@@ -130,3 +135,6 @@ What took finding out:
 - The converted lists are in the app group, where the extensions read them. The database is not: iOS ends an app that
   goes to sleep holding a lock in a shared folder.
 - WebKit's compiler takes a few hundred MB for each list, so they are prepared one at a time (423 MB at most, 50 MB after).
+- A page that asks for the whole screen (`viewport-fit=cover`, as Google's results do) gets no room for the clock from
+  WebKit. `PageWeb` gives it some, in two places that are both needed: `obscuredContentInsets` for where the page is laid
+  out, and the scroll view's own adjustment for how far it scrolls.

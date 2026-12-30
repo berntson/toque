@@ -31,7 +31,16 @@ final class PhoneTab: NSObject, Identifiable {
     @ObservationIgnored var opener: UUID?
     @ObservationIgnored private var watching: [NSKeyValueObservation] = []
     @ObservationIgnored private var cleaned: URL?
+    /// The site WebKit may be asking about, because it has only http.
+    @ObservationIgnored private var asksHTTP: String?
+    /// The site of the last such warning, until WebKit has said what stopped its https page (as on the Mac, Tab.swift).
+    @ObservationIgnored private var heldHTTP: String?
+    func warningCame() { heldHTTP = asksHTTP }
+    var notSecure: Bool { url?.scheme == "http" && !PlainHTTP.isThisMac(url?.host() ?? "") }
     @ObservationIgnored private var scrolledFrom = 0.0
+    /// The site Screen Time has covered in this web view. Its cover can stay on when the page goes elsewhere, so the
+    /// next site gets a web view of its own (`uncover`).
+    @ObservationIgnored private var covered: String?
 
     struct Question: Identifiable {
         enum Kind { case alert, confirm, prompt(String), login, app(URL) }
@@ -60,7 +69,7 @@ final class PhoneTab: NSObject, Identifiable {
         c.mediaTypesRequiringUserActionForPlayback = ["click": .all, "allow": []][Settings.string("autoplay")] ?? .audio
         c.preferences.isElementFullscreenEnabled = true
         Phone.shared.content.attach(c.userContentController)
-        let w = WKWebView(frame: UIScreen.main.bounds, configuration: c)
+        let w = PageWeb(frame: UIScreen.main.bounds, configuration: c)
         w.navigationDelegate = self
         w.uiDelegate = self
         w.allowsBackForwardNavigationGestures = true
@@ -81,6 +90,7 @@ final class PhoneTab: NSObject, Identifiable {
             w.observe(\.canGoBack) { [weak self] w, _ in MainActor.assumeIsolated { self?.canGoBack = w.canGoBack } },
             w.observe(\.canGoForward) { [weak self] w, _ in MainActor.assumeIsolated { self?.canGoForward = w.canGoForward } },
             w.observe(\.hasOnlySecureContent) { [weak self] w, _ in MainActor.assumeIsolated { self?.secure = w.hasOnlySecureContent } },
+            w.observe(\.isBlockedByScreenTime) { [weak self] w, _ in MainActor.assumeIsolated { if w.isBlockedByScreenTime { self?.covered = w.url?.host() ?? "" } } },
             // Pages that change address without loading (most web apps).
             w.observe(\.url) { [weak self] w, _ in MainActor.assumeIsolated { if let u = w.url, self?.failure == nil, u.scheme != "about" { self?.url = u } } },
         ]
@@ -112,7 +122,17 @@ final class PhoneTab: NSObject, Identifiable {
         web?.configuration.userContentController.removeAllScriptMessageHandlers()
         web?.removeFromSuperview()
         web = nil
+        covered = nil
         loading = false
+    }
+
+    /// A new web view with the same back and forward, if Screen Time has covered this one. Nothing gets round
+    /// Screen Time by it: the new one asks about every page itself.
+    func uncover() {
+        guard covered != nil, let state = web?.interactionState else { return }
+        end()
+        make()
+        web!.interactionState = state
     }
 
     /// A picture for the tab screen: a copy of what is on the screen. (WebKit's own `takeSnapshot` moves the
@@ -148,6 +168,7 @@ final class PhoneTab: NSObject, Identifiable {
     // MARK: Going places
 
     func load(_ u: URL) {
+        uncover()
         failure = nil; url = u; small = false
         make()
         web!.load(URLRequest(url: u))
@@ -157,7 +178,7 @@ final class PhoneTab: NSObject, Identifiable {
         if let f = failure { load(f.url) } else if web?.url == nil, let url { load(url) } else { web?.reload() }
     }
 
-    func back() { if failure != nil { failure = nil; url = web?.url } else { web?.goBack() } }
+    func back() { if failure != nil { failure = nil; url = web?.url } else { uncover(); web?.goBack() } }
 
     // MARK: Reader
 
@@ -190,6 +211,30 @@ final class PhoneTab: NSObject, Identifiable {
     func applyZoom() { web?.pageZoom = Double(zoomLevel) / 100 }
 }
 
+/// The web view, which keeps every page below the clock and beside the camera. WebKit does that by itself but for a page
+/// that asks for the whole screen (`viewport-fit=cover`, as Google's results do), which would lie under the clock;
+/// Safari keeps that one below it too. It takes both: where the page is laid out, and how far it scrolls.
+final class PageWeb: WKWebView {
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        scrollView.contentInsetAdjustmentBehavior = .always
+    }
+    required init?(coder: NSCoder) { fatalError("not from a file") }
+    static func isWarning(_ v: UIView) -> Bool { NSStringFromClass(type(of: v)).contains("WarningView") }
+    override func didAddSubview(_ v: UIView) {
+        super.didAddSubview(v)
+        if PageWeb.isWarning(v) { (navigationDelegate as? PhoneTab)?.warningCame() }
+    }
+    override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); clearClock() }
+    override func didMoveToWindow() { super.didMoveToWindow(); clearClock() }
+    private func clearClock() {
+        // The window's, because behind the tab view the page's own is nothing for a while.
+        guard let s = window?.safeAreaInsets else { return }
+        let to = UIEdgeInsets(top: s.top, left: s.left, bottom: 0, right: s.right)
+        if obscuredContentInsets != to { obscuredContentInsets = to }
+    }
+}
+
 // MARK: - Navigation
 
 extension PhoneTab: WKNavigationDelegate {
@@ -207,7 +252,11 @@ extension PhoneTab: WKNavigationDelegate {
         }
         let pageHost = (main ? u.host() : w.url?.host())?.lowercased() ?? ""
         let site = { (k: String) in phone.site(pageHost, k, in: self) as? String }
-        p.preferredHTTPSNavigationPolicy = Settings.bool("links.preferHTTPS") ? .automaticFallbackToHTTP : .keepAsRequested
+        // A site that has only http: WebKit's warning first, and a yes there is kept (as on the Mac, Tab.swift).
+        let to = u.host()?.lowercased() ?? ""
+        let allowed = main && site("http") == "allow", asks = main && !to.isEmpty && !PlainHTTP.isLocal(to) && !allowed
+        p.preferredHTTPSNavigationPolicy = allowed || !Settings.bool("links.preferHTTPS") ? .keepAsRequested : asks ? .userMediatedFallbackToHTTP : .automaticFallbackToHTTP
+        if main { asksHTTP = asks && Settings.bool("links.preferHTTPS") ? to : nil }
         p.allowsContentJavaScript = site("javascript") != "off"
         p.preferredContentMode = site("version") == "desktop" ? .desktop : .mobile
         if #available(iOS 27.0, *) { p.globalPrivacyControlEnabled = site("gpc").map { $0 == "on" } ?? Settings.bool("privacy.globalPrivacyControl") }
@@ -241,18 +290,35 @@ extension PhoneTab: WKNavigationDelegate {
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
         failure = nil; cleaned = nil; reader = false; small = false
         url = w.url
+        if let h = asksHTTP, heldHTTP == h, w.url?.scheme == "http", w.url?.host()?.lowercased() == h { heldHTTP = nil; Phone.shared.setSite(self, "http", "allow") }
+        asksHTTP = nil
         title = w.title ?? ""
         applyZoom()
+        // Gone from a covered site by a swipe or the page's own doing: once WebKit is done with this.
+        if let c = covered, c != w.url?.host() { DispatchQueue.main.async { [weak self] in if self?.web === w { self?.uncover() } } }
     }
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         if !isPrivate { Phone.shared.saveSoon(); Icons.shared.learn(w) }
         if !isPrivate, let u = w.url, ["http", "https"].contains(u.scheme ?? "") { try? Phone.shared.store.addVisit(url: u.absoluteString, title: w.title ?? "", actor: Person.id) }
+        PageReports.visited(w.url, isPrivate: isPrivate, now: { [weak w] in (w?.url, w?.title) }) { [weak w] in
+            guard let w, w.window != nil else { return nil }
+            return try? await w.takeSnapshot(configuration: nil).jpegData(compressionQuality: 0.5)
+        }
         if Phone.shared.selected == id { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.snap() } }
     }
 
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
         let e = e as NSError
+        // What stopped the https page behind a warning, told when the warning goes: Go Back, or another page.
+        if let h = heldHTTP, let u = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL, u.scheme == "https", u.host()?.lowercased() == h {
+            DispatchQueue.main.async {
+                guard !w.isLoading, !w.subviews.contains(where: PageWeb.isWarning) else { return }
+                self.heldHTTP = nil
+                if self.asksHTTP == h { self.asksHTTP = nil; self.url = w.url; self.title = w.title ?? "" }
+            }
+            return
+        }
         // Stopped, or gone on as a download or to another address.
         if e.code == NSURLErrorCancelled || (e.domain == "WebKitErrorDomain" && [102, 204].contains(e.code)) {
             if w.url != nil { url = w.url }

@@ -2,14 +2,15 @@ import Foundation
 
 // Ad blocking, the data half. Filter lists (uBlock and AdGuard syntax) are downloaded into the cache
 // and converted, all together, by FilterCompiler: JSON rule lists for WebKit, and `site.rules`, what
-// they say about particular sites. The user's own rules (rules.txt) are the last of the lists. The app
-// has WebKit compile the JSON, and looks each page up in the site rules.
+// they say about particular sites. With them go the site lists the user has added (SiteLists) and, last,
+// the user's own rules (rules.txt). The app has WebKit compile the JSON, and looks each page up in the site rules.
 
 public enum Blocklists {
     public struct List {
         public let id: String
         public let name: String
-        public let url: String
+        /// Where it is downloaded from; nil for a site list, which never is.
+        public let url: String?
         public let group: String   // ads, privacy, annoyances, paywalls, links
     }
 
@@ -29,8 +30,6 @@ public enum Blocklists {
         List(id: "adguard-annoyances", name: "AdGuard Annoyances (cookie notices, pop-ups, widgets)", url: "https://filters.adtidy.org/extension/safari/filters/14.txt", group: "annoyances"),
         List(id: "adguard-social", name: "AdGuard Social Media (share buttons, trackers)", url: "https://filters.adtidy.org/extension/safari/filters/4.txt", group: "annoyances"),
         List(id: "ublock-cookies", name: "uBlock cookie notices", url: "https://ublockorigin.github.io/uAssetsCDN/filters/annoyances-cookies.txt", group: "annoyances"),
-        // News sites.
-        List(id: "bypass-paywalls", name: "Bypass Paywalls Clean", url: "https://gitflic.ru/project/magnolia1234/bypass-paywalls-clean-filters/blob/raw?file=bpc-paywall-filter.txt", group: "paywalls"),
         // Tracking parameters only: read by URLCleaner, not converted into WebKit rules.
         List(id: "adguard-url-tracking", name: "AdGuard URL Tracking (parameters)", url: "https://filters.adtidy.org/windows/filters/17.txt", group: "links"),
     ]
@@ -42,16 +41,25 @@ public enum Blocklists {
     public static var rulesFile: URL { Paths.home.appendingPathComponent("rules.txt") }
 
     /// Groups with a setting of their own.
-    private static let optional = ["annoyances": "blocking.annoyances", "paywalls": "blocking.paywalls"]
+    private static func wanted(_ group: String, _ paywalls: PaywallSites) -> Bool {
+        group == "annoyances" ? Settings.bool("blocking.annoyances") : group == "paywalls" ? paywalls.any : true
+    }
     /// Lists left out on iPhone: URLhaus is half of all the rules, for downloads an iPhone would not run.
     #if os(iOS)
     static let tooBig: Set<String> = ["urlhaus"]
     #else
     static let tooBig: Set<String> = []
     #endif
-    /// Lists in use, given the settings.
-    public static var active: [List] {
-        lists.filter { $0.group != "links" && !tooBig.contains($0.id) && (optional[$0.group].map(Settings.bool) ?? true) }
+    /// Lists in use, given the settings: the downloaded ones, then the site lists.
+    public static func active(_ paywalls: PaywallSites = .now) -> [List] {
+        (lists.filter { $0.group != "links" && !tooBig.contains($0.id) } + added(paywalls).map(\.list)).filter { wanted($0.group, paywalls) }
+    }
+    /// What the lists are to be converted from, as words: when it differs from `converted`, they are converted again.
+    public static var using: [String] { let p = PaywallSites.now; return active(p).map(\.id) + [p.key] }
+    /// The same, of the lists as they are; nil from before this was kept.
+    public static var converted: [String]? { meta()["using"] as? [String] }
+    private static func added(_ paywalls: PaywallSites) -> [(list: List, read: SiteList)] {
+        SiteLists.all.compactMap { l in SiteLists.read(l.file, choice: paywalls).map { (List(id: "site-list-" + l.id, name: $0.name.isEmpty ? l.id : $0.name, url: nil, group: $0.group), $0) } }
     }
 
     /// The text of the lists that carry `$removeparam` and `$urlskip` rules, for URLCleaner.
@@ -139,13 +147,14 @@ public enum Blocklists {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var tried = 0, got = 0
         for list in lists where !tooBig.contains(list.id) {
+            guard let url = list.url else { continue }
             let file = dir.appendingPathComponent("\(list.id).txt")
             let age = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) / 3600 }
             if !force, let age, age < maxAge { continue }
             log("downloading \(list.name)")
             tried += 1
             do {
-                let data = try fetch(list.url)
+                let data = try fetch(url)
                 // A sign-in page or an empty answer (a hotel's network) never replaces a list.
                 guard let first = data.first(where: { !" \n\r\t\u{FEFF}".utf8.contains($0) }), first != UInt8(ascii: "<") else { throw CoreError("not a list") }
                 got += 1
@@ -162,8 +171,8 @@ public enum Blocklists {
     private static let building = NSLock()
 
     /// Lists whose rules may run scripts of their own and the scriptlets named `trusted-`: the ones
-    /// written by the blockers' own makers, and the user.
-    private static func trusted(_ id: String) -> Bool { ["adguard", "ublock", "bypass-paywalls", "mine"].contains { id.hasPrefix($0) } }
+    /// written by the blockers' own makers, and the user. A site list can't ask for one.
+    private static func trusted(_ id: String) -> Bool { ["adguard", "ublock", "mine"].contains { id.hasPrefix($0) } }
 
     /// Converts the downloaded lists and the user's rules (a few seconds; nothing is fetched).
     @discardableResult
@@ -173,8 +182,10 @@ public enum Blocklists {
         let library = Scriptlets.standard
         guard !library.names.isEmpty else { throw CoreError("Resources/blocking/scriptlets.js is missing beside \(Brand.cli)") }
         var names: [(id: String, name: String, group: String)] = [], sources: [FilterCompiler.Source] = []
-        for l in active {
-            guard let d = try? Data(contentsOf: dir.appendingPathComponent("\(l.id).txt")) else { continue }
+        let paywalls = PaywallSites.now, use = active(paywalls)
+        let siteLists = Dictionary(uniqueKeysWithValues: added(paywalls).map { ($0.list.id, $0.read) })
+        for l in use {
+            guard let d = siteLists[l.id].map({ Data($0.rules.map(\.rule).joined(separator: "\n").utf8) }) ?? (try? Data(contentsOf: dir.appendingPathComponent("\(l.id).txt"))) else { continue }
             names.append((l.id, l.name, l.group)); sources.append(.init(id: l.id, text: d, trusted: trusted(l.id)))
         }
         names.append(("mine", "Your rules", "mine"))
@@ -187,11 +198,11 @@ public enum Blocklists {
         // `built` is any conversion; `downloaded` only a fetch, which the daily update goes by.
         let old = Blocklists.meta()
         let meta: [String: Any] = [
-            "built": Int(now()), "downloaded": downloaded ?? old["downloaded"] ?? old["built"] ?? 0, "form": form, "library": library.stamp,
+            "built": Int(now()), "downloaded": downloaded ?? old["downloaded"] ?? old["built"] ?? 0, "form": form, "library": stamp, "using": use.map(\.id) + [paywalls.key],
             "rules": rules.map { ["id": $0.id, "rules": $0.rules, "stamp": $0.stamp] },
             "lists": names.map { n in
                 let c = compiler.counts[n.id] ?? .init()
-                return ["id": n.id, "name": n.name, "group": n.group, "sourceRules": c.source, "requestRules": c.network, "pageRules": c.inPage, "skipped": c.skipped]
+                return ["id": n.id, "name": n.name, "group": n.group, "sourceRules": c.source, "requestRules": c.network, "pageRules": c.inPage, "skipped": c.skipped + (siteLists[n.id]?.problems.count ?? 0)]
             },
             "unsupported": compiler.unknown,
         ]
@@ -202,11 +213,13 @@ public enum Blocklists {
 
     /// How the converted lists are written: a change here has them converted again.
     private static let form = 3
+    /// Changes with what comes with the app: the scriptlets, and any site lists.
+    private static let stamp = Scriptlets.standard.stamp + "-" + String(SiteLists.stamp, radix: 36)
 
     /// Whether the converted lists are this version's.
     public static var current: Bool {
         let m = meta()
-        return m["form"] as? Int == form && m["library"] as? String == Scriptlets.standard.stamp
+        return m["form"] as? Int == form && m["library"] as? String == stamp
     }
 
     /// The rule lists as Safari's content blockers take them: the same files, each with a last rule that lets
@@ -234,19 +247,19 @@ public enum Blocklists {
     }
 
     /// Whether any list has been downloaded.
-    public static var haveLists: Bool { active.contains { FileManager.default.fileExists(atPath: dir.appendingPathComponent("\($0.id).txt").path) } }
+    public static var haveLists: Bool { active().contains { $0.url != nil && FileManager.default.fileExists(atPath: dir.appendingPathComponent("\($0.id).txt").path) } }
 
     /// Whether a list in use has never been converted (the cache was cleared, or a first start offline).
     public static var incomplete: Bool {
         let have = Set(((meta()["lists"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String })
-        return active.contains { !have.contains($0.id) }
+        return active().contains { !have.contains($0.id) }
     }
 
     /// Converted files of versions before this one.
     private static func dropOld() {
         let fm = FileManager.default
         for l in lists.map(\.id) { for end in ["json", "advanced.txt"] { try? fm.removeItem(at: dir.appendingPathComponent("\(l).\(end)")) } }
-        try? fm.removeItem(at: dir.appendingPathComponent("mine.advanced.txt"))
+        for f in ["mine.advanced.txt", "bypass-paywalls.txt"] { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
         for f in (try? fm.contentsOfDirectory(at: Paths.cache, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent == "engine" || f.lastPathComponent.hasPrefix("engine-") { try? fm.removeItem(at: f) }
     }
 
@@ -311,6 +324,18 @@ public enum Blocklists {
         let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
         text += "\n! \(stamp) \(actor)\(note.map { ": \($0)" } ?? "")\n\(rule)\n"
         try text.write(to: rulesFile, atomically: true, encoding: .utf8)
+    }
+
+    /// Rules for one more news site: without `hide`, its scripts' cookies and its saved storage go, where
+    /// sites count the articles read (a sign-in is seldom among them: scripts can't see most of those).
+    public static func paywallRules(_ host: String, hide: String?) throws -> [String] {
+        let h = host.lowercased()
+        guard h.contains("."), h.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || ".-".contains($0)) }) else { throw CoreError("\(host) is not a site, such as example.com") }
+        if let hide {
+            guard !hide.isEmpty, !hide.hasPrefix("+js("), !hide.contains(where: \.isNewline) else { throw CoreError("--hide takes a CSS selector") }
+            return ["\(h)##\(hide)"]
+        }
+        return ["\(h)##+js(remove-cookie)", "\(h)##+js(set-local-storage-item, /^/, $remove$)", "\(h)##+js(set-session-storage-item, /^/, $remove$)"]
     }
 
     public static func removeRule(_ n: Int) throws -> String {

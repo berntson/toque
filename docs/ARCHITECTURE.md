@@ -50,10 +50,12 @@ something else, and what took longest to learn. Reasons behind decisions are in 
 | `Core` | Names, paths, arguments, replies, errors |
 | `Settings` | One table drives defaults, docs, the JSON schema and the settings window |
 | `Store`, `Database`, `Backups` | The SQLite data, built around the site; a thin wrapper; thinning of backups |
-| `Blocking/` | `Blocklists` (which lists, fetching them); `FilterCompiler` (all of them into WebKit's rules, about 2 s); `SiteRules` (what else to do on one site, a lookup); `PageSelector` (hiding rules beyond CSS); `Scriptlets` |
+| `Blocking/` | `Blocklists` (which lists, fetching them); `SiteLists` (the user's own lists, in our format, [SITE-LISTS.md](SITE-LISTS.md)); `FilterCompiler` (all of them into WebKit's rules, about 2 s); `SiteRules` (what else to do on one site, a lookup); `PageSelector` (hiding rules beyond CSS); `Scriptlets` |
 | `PageScripts` | The scripts put into pages (hiding, dark pages, reader), for the Mac and the iPhone |
+| `PlainHTTP` | Which addresses are this Mac's or the local network's |
 | `KeptSet` | A small set kept in a file with Toque's data, not in preferences every copy shares |
 | `Carry` | Bookmarks, rules and choices as a file for another Toque |
+| `Sync` | Keeping devices the same: what changed here, what came from elsewhere, how the two meet ([SYNC.md](SYNC.md)) |
 | `URLCleaner` | Tracking taken off addresses |
 | `BookmarkSearch`, `BookmarkSummary`, `LocalModel` | Search by meaning, and summaries, with Apple's on-device model |
 | `Extensions`, `Adapters`, `SiteSearch`, `HatList` | Scripts and commands added without a rebuild; sites' own search boxes; the icon's hats |
@@ -66,9 +68,11 @@ something else, and what took longest to learn. Reasons behind decisions are in 
 |---|---|
 | `App/` | `main`; `Browser` (all tabs, the session, whose tab is whose); `UICommands` and `Menus`; `Palette`; `Pages` (`browser://`); `Control` (the socket); `Relaunch` (swap in a build, keep every tab); `WebsiteData`; `DevIcon` |
 | `Window/` | `AddressBar`, `Suggest`, `OpenBox`; `WindowLook`, `SafariTabs`, `Look` (themes); `Chrome` (right-click menus, link under the mouse); `FindBar`; `LockButton` |
-| `Page/` | `Tab` (one web view and its answers to WebKit); `Content` (blocking, dark pages, styles); `Privacy`; `Downloads`; `Reader`; `VideoWall`; `Extras` (icons, pinned tabs, picture in picture, translation); `DisplayAwake`; `Lookup`; `CertificateChoice` |
+| `Page/` | `Tab` (one web view and its answers to WebKit); `Content` (blocking, dark pages, styles); `Privacy`; `Downloads`; `Reader`; `VideoWall`; `Extras` (icons, pinned tabs, picture in picture, translation); `DisplayAwake`; `Lookup`; `CertificateChoice`; `AskToSave` (the question before a page downloads by itself); `OtherApps` (the question before a page opens another app; WebKit's warnings) |
 | `Driving/` | `Live` (dispatch) and `LiveScripts` (the snapshot); `React` (waiting, and what changed); `Locate` (Playwright-style locators); `Inspect` (`map`, `code`); `Fill` (whole forms); `Drive` (frames, console, cookies, emulation); `Network`; `Human` (gradual pointer and typing); `GhostKeeper` (invisible windows that count as visible) |
-| `Logins/` | `SignIn`, `Passwords`, `StrongPasswords`, `PasswordChange`, `OneTimeCodes`, `MessageCodeMenu` (codes from email and texts), `PIN`, `IdentityFill`, `Passkeys`; `SessionCookies` and `KeepAlive` (staying signed in); `CryptoKey` |
+| `Logins/` | `SignIn`, `Passwords`, `StrongPasswords`, `PasswordChange`, `OneTimeCodes`, `MessageCodeMenu` (codes from email and texts), `PIN`, `IdentityFill`, `Passkeys`; `SessionCookies`, `CookieSeal` and `KeepAlive` (staying signed in); `CryptoKey` |
+
+`Sources/CloudSync` carries `Sync`'s records through iCloud, for both apps.
 
 `ios/` is the iPhone app and its Safari extensions, over the same BrowserCore ([IPHONE.md](IPHONE.md)).
 

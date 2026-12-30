@@ -21,7 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 git ls-files --cached --others --exclude-standard -- . ':!BoltOns' | while IFS= read -r f; do [[ -f $f ]] && print -r -- "$f"; done > "$TMP/files"
-rm -rf "$C/new"; mkdir -p "$C/new"; tar cf - -T "$TMP/files" | tar xf - -C "$C/new"; mv "$C/new/test/BoltOns" "$C/new/BoltOns"
+rm -rf "$C/new"; mkdir -p "$C/new"; tar cf - -T "$TMP/files" | tar xf - -C "$C/new"; mv "$C/new/test/BoltOns" "$C/new/BoltOns" || { echo "FAIL  test/BoltOns, the made-up logins, is missing"; exit 1; }
 rsync -a --checksum --delete --exclude /build-mac.noindex --exclude /bin "$C/new/" "$C/src/"; rm -rf "$C/new"
 ( cd "$C/src" && TOQUE_BUILD_DIR="$C/build" scripts/build.sh >/dev/null ) || { echo "FAIL  the build"; exit 1; }
 T() { "$C/src/bin/toque" "$@" 2>&1; }
@@ -128,7 +128,21 @@ check "automatic: a sign-in is sent" "$(T text)" "got made-up-ada sent"
 
 T quit >/dev/null; sleep 1; settings on
 T open "$B/login.html" >/dev/null; sleep 1.5
-check "fills as the page loads, and does not send" "$(T text | tail -1)" "got made-up-bob"
+# The username as the page loads; the password at the user's first click or key (hopper#2577), never Claude's.
+check "fills the username as the page loads" "$(T snapshot)" "bob"
+check "and no password" "$([[ "$(T text)" != *made-up* ]] && echo none)" "none"
+T click '#out' >/dev/null; sleep 0.5
+check "nor at a click of Claude's" "$([[ "$(T text)" != *made-up* ]] && echo none)" "none"
+T quit >/dev/null; sleep 1; export TOQUE_TEST_HAND=1   # from here a made click counts as the user's; a quit forgets that the site just filled
+T open "$B/login.html" >/dev/null; sleep 1.5
+check "still none before the user's" "$([[ "$(T text)" != *made-up* ]] && echo none)" "none"
+T click '#out' >/dev/null; sleep 0.5
+check "the password at the user's first click, and does not send" "$(T text | tail -1)" "got made-up-bob"
+T quit >/dev/null; sleep 1; T open "$B/login.html?again" >/dev/null; sleep 1.5; T click button >/dev/null; sleep 0.5
+check "a first click on Sign In finds it there" "$(T text)" "got made-up-bob sent"
+T quit >/dev/null; sleep 1; T open "$B/login.html?key" >/dev/null; sleep 1.5; T key Enter >/dev/null; sleep 0.5
+check "and so does Return" "$(T text)" "got made-up-bob sent"
+unset TOQUE_TEST_HAND
 
 # Toque's own logins, in the Mac's keychain: a made-up export goes in, and the item is this scratch copy's own.
 T quit >/dev/null; sleep 1; settings off

@@ -1,12 +1,13 @@
 #if DEBUG
 import BrowserCore
+import CloudSync
 import SwiftUI
 import WebKit
 
 // Drives a debug build from the Mac, for scripts/ios-check.sh: TOQUE_TRIAL names a file of steps, one a
 // line, and what they give goes to that file + ".out". A build for a phone has none of this.
 //
-//   open URL | private URL | bring FILE | show SCREEN | hide | edit | reader | tab N | new | safari | compile | run COMMAND | reload | place
+//   open URL | private URL | bring FILE | show SCREEN | hide | edit | reader | tab N | new | safari | compile | sync | devices | send | count | run COMMAND | reload | place | top | focus SELECTOR
 //   eval JS | until JS (waits for something true, 15 s) | download (waits for the last one) | sleep SECONDS
 
 @MainActor enum Trial {
@@ -37,6 +38,13 @@ import WebKit
             let before = phone.tab?.picture
             phone.tab?.snap()
             return "\(w.isHidden ? "hidden" : "shown"), \(phone.tab?.picture === before ? "no picture" : "picture")"
+        case "top":   // how far the page's top is from the bottom of the clock, in points, and what makes it so
+            guard let w = phone.tab?.web else { return "no page" }
+            let v = w.scrollView
+            return "off \(Int((v.contentOffset.y + v.adjustedContentInset.top).rounded())), inset \(Int(v.adjustedContentInset.top)) of \(Int(w.window?.safeAreaInsets.top ?? -1)), offset \(Int(v.contentOffset.y)), bottom \(Int(v.adjustedContentInset.bottom)), frame \(Int(w.frame.minY)) \(Int(w.frame.height)), content \(Int(v.contentSize.height))"
+        case "focus":   // the field a selector names, with the keyboard, as a tap would
+            phone.tab?.web?.becomeFirstResponder()
+            return await ask("(document.querySelector('\(rest)').focus(), 'focused')")
         case "reload": phone.tab?.reload(); return await loaded()
         case "bring": phone.bringIn(URL(fileURLWithPath: rest)); return phone.message ?? ""
         case "show": phone.screen = .init(rawValue: rest)
@@ -61,6 +69,10 @@ import WebKit
             }
             try? await WKContentRuleListStore.default().removeContentRuleList(forIdentifier: "trial")
             return "\(ok) sound, \(off) let off.example.com"
+        case "sync": do { return try await Syncer.shared.now() } catch { return "\(error)" }
+        case "devices": return Syncer.shared.devices.map { "\($0.name): " + $0.tabs.map(\.url).joined(separator: " ") }.joined(separator: "; ")
+        case "send": if let t = phone.tab, let d = Syncer.shared.devices.first { phone.send(t, to: d) }; return phone.message ?? "nobody to send to"
+        case "count": return "\(phone.tabs.count) tabs, \(Syncer.shared.pages.count) sent here waiting, \(UIApplication.shared.applicationState == .active ? "in front" : "not in front")"
         case "run":
             do { return try await RunCommand.run(rest) } catch { return "error: \(error)" }
         case "eval": return await ask(rest)

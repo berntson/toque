@@ -171,7 +171,21 @@ T ext add count "return document.querySelectorAll('button').length + ':' + args.
 T reload >/dev/null
 check "ext (page script)" "$(T eval "!!document.getElementById('extmark')")" "1"
 check "ext run" "$(T ext run count a b)" ":a|b"
+T ext off mark >/dev/null; T ext off count >/dev/null; T reload >/dev/null
+check "ext off: kept, not run" "$(T ext | grep -c 'off ·') $(T eval "!!document.getElementById('extmark')") $(T ext run count 2>&1)" "2 0 toque: count is off"
+T ext on mark >/dev/null; T ext on count >/dev/null; T reload >/dev/null
+check "ext on again, the file as it was" "$(T eval "!!document.getElementById('extmark')") $(T ext run count a) $(grep -c '@off' "$TOQUE_HOME/extensions/mark.js")" ":a 0"
 T ext remove mark >/dev/null; T ext remove count >/dev/null
+# Safari's own extras, in the core: all of them, the plain kind, or none
+SAF="[typeof window.safari, typeof ApplePaySession, /native code/.test(String(window.ApplePaySession)), typeof window.safari === 'object' && window.safari.pushNotification.permission('a').permission].join(' ')"
+check "Safari's extras" "$(T eval "$SAF")" "object function true default"
+T site localhost safari plain >/dev/null; T reload >/dev/null; check "Safari's extras, plain" "$(T eval "$SAF")" "object function false default"
+T site localhost safari off >/dev/null; T reload >/dev/null; check "Safari's extras, off, and Toque's own name" "$(T eval "typeof window.safari + ' ' + / Safari\\/605.1.15 Toque\\/[0-9.]+$/.test(navigator.userAgent)")" "undefined true"
+T site localhost safari unset >/dev/null; T settings set privacy.looksLike toque >/dev/null; T reload >/dev/null
+check "privacy.looksLike toque: every site" "$(T eval "typeof window.safari + ' ' + /Toque/.test(navigator.userAgent)")" "undefined true"
+T site localhost safari full >/dev/null; T reload >/dev/null; check "but Safari where a site says so" "$(T eval "typeof window.safari + ' ' + /Toque/.test(navigator.userAgent)")" "object false"
+T settings unset privacy.looksLike >/dev/null
+T site localhost safari unset >/dev/null; T reload >/dev/null
 
 # Custom drop-downs (React style: divs with role=combobox, pop-ups drawn on the next animation
 # frame) in a window of Claude's own, which becomes a ghost when acted on so the page draws.
@@ -264,7 +278,7 @@ check "a frame on a site's mobile version" "$(framed | grep -o 'iPhone;' | wc -l
 T site localhost version unset >/dev/null; T site localhost autoplay unset >/dev/null; kill $FS
 T open "$CURL" >/dev/null
 T site example.com camera allow >/dev/null
-T open "browser://settings#Websites" >/dev/null; sleep 0.7
+T open "browser://settings#Websites" >/dev/null; T wait --for "text=example.com" >/dev/null
 check "settings: a site's own" "$(T text)" "example.com"
 check "settings: the default browser only from its window" "$(T eval "call('default browser').then(() => 'set', (e) => e.message)")" "only in the Settings window"
 # Removing one site's data takes its cookies and storage and leaves another site's (this instance's own store).
@@ -299,7 +313,7 @@ T dialog accept >/dev/null
 
 # toque signin's own fill-and-submit script (SignIn.swift) on a form whose sign-in is a script link,
 # not a submit button: it must click "Log In" after the fields, not post the bare form (hopper#2027).
-SIGNJS=$(sed -n '/^let secretFieldsJS = #"""/,/^"""#/p' Sources/ToqueApp/Logins/SignIn.swift | grep -v '"""'; sed -n '/^let idFieldJS = #"""/,/^"""#/p' Sources/ToqueApp/Logins/IdentityFill.swift | grep -v '"""'; sed -n '/^let loginFormJS = .*#"""/,/^"""#/p;/^let fillJS = #"""/,/^"""#/p' Sources/ToqueApp/Logins/SignIn.swift | grep -v '"""')
+SIGNJS=$(sed -n '/^let secretFieldsJS = #"""/,/^"""#/p' Sources/ToqueApp/Logins/SignIn.swift | grep -v '"""'; sed -n '/^let idFieldJS = #"""/,/^"""#/p' Sources/ToqueApp/Logins/IdentityFill.swift | grep -v '"""'; sed -n '/^let loginFormJS = .*#"""/,/^"""#/p;/^let putJS = #"""/,/^"""#/p;/^let fillJS = .*#"""/,/^"""#/p' Sources/ToqueApp/Logins/SignIn.swift | grep -v '"""')
 T new "http://localhost:$P1/signin-link.html" >/dev/null
 T eval "const user = 'someone', pass = '', submit = true;
 $SIGNJS" >/dev/null

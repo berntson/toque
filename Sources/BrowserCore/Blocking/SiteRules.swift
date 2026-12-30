@@ -26,7 +26,9 @@ public final class SiteRules: @unchecked Sendable {
         public var scripts: [String] = []
         /// Whether to close the empty boxes ads leave (gaps.js): main frames, unless the lists spare the page.
         public var gaps = false
-        public var isEmpty: Bool { !gaps && hide.isEmpty && css.isEmpty && smart.isEmpty && scriptlets.isEmpty && scripts.isEmpty }
+        /// Whether to show the whole of an article the page has loaded but hides (whole.js): main frames, with `blocking.paywalls`.
+        public var whole = false
+        public var isEmpty: Bool { !gaps && !whole && hide.isEmpty && css.isEmpty && smart.isEmpty && scriptlets.isEmpty && scripts.isEmpty }
     }
 
     private static let magic: UInt32 = 0x5253_5154, version: UInt32 = 1
@@ -133,7 +135,8 @@ public final class SiteRules: @unchecked Sendable {
     }
 
     /// `top`: the page a frame is in, whose exceptions hold in it too.
-    public func page(_ url: URL, top: URL? = nil) -> Page {
+    /// `whole`: whether articles are to be shown whole (the setting `blocking.paywalls`).
+    public func page(_ url: URL, top: URL? = nil, whole: Bool = false) -> Page {
         guard let host = url.host()?.lowercased() else { return Page() }
         if let top = top?.host()?.lowercased(), top != host {
             var free = false
@@ -153,6 +156,7 @@ public final class SiteRules: @unchecked Sendable {
         var p = Page()
         if stop.contains(.allowPage) { return p }
         p.gaps = (top == nil || top == url) && stop.isDisjoint(with: [.noHiding, .noGeneric])
+        p.whole = (top == nil || top == url) && whole
         var had = Set<String>()
         for e in got {
             if let n = not[e.kind], n.contains(e.body) || n.contains("") { continue }

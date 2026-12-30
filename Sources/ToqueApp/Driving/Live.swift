@@ -11,6 +11,8 @@ import WebKit
 enum Live {
     /// True while `toque` sends a native click or key to a page: not the user's.
     static var synthetic = false
+    /// login-check.sh and bugs-check.sh: made input counts as the user's own, in a scratch copy told so and nowhere else.
+    static let byHand = Paths.isScratch && ProcessInfo.processInfo.environment["\(Brand.env)_TEST_HAND"] != nil
     private static var b: Browser { .shared }
 
     static func run(_ cmd: String, _ a: Args) async throws -> Reply {
@@ -431,6 +433,7 @@ enum Live {
             var p: CGPoint, width = 16.0
             if human { (p, width) = try await Human.target(t, a.positional, a) } else { p = try await Drive.point(t, a.positional, a) }
             let mods = try Drive.mods(a.options["mods"])
+            if let over = await unseen(t, a) { throw CoreError("nothing clicked: \(over) lies over it, invisible, and would take the click. `jsclick` presses the control itself") }
             if a.flags.contains("right") {
                 if human { await Human.travel(t, to: p, width: width); await Human.pause(Human.dwell()) }
                 // A native right click opens a context menu that holds the main thread; the page gets
@@ -1056,13 +1059,28 @@ enum Live {
         }
     }
 
-    /// Says, once, that a link or redirect to a file for AI agents was not followed.
+    /// Adds what a command's reply should say about where the tab is: a warning over the page, no
+    /// encryption, and, once, another app or a file for AI agents that was not opened.
     static func stopped(_ t: Tab, _ r: Reply) -> Reply {
-        guard let u = t.stoppedAgentFile else { return r }
-        t.stoppedAgentFile = nil
-        var r = r
-        r.text += "\n(\(AgentFiles.refusal))"
-        if var j = r.json as? [String: Any] { j["stopped"] = u; r.json = j }
+        var r = r, j = r.json as? [String: Any] ?? [:]
+        // It lies over the page and is no part of it: `text` still reads what is under it.
+        if let w = t.warning {
+            r.text += t.warnsOfHTTP.map { "\n(WebKit asks the user first: \($0.absoluteString) does not open over https, only without encryption.)" }
+                ?? "\n(WebKit warns about this page: \"\(w)\". Leave it, and tell the user.)"
+            j["warning"] = w
+        }
+        if t.notSecure { r.text += "\n(Not secure: this page came over http, without encryption.)"; j["notSecure"] = true }
+        if let s = t.stoppedApp {
+            t.stoppedApp = nil
+            r.text += "\n(The page wanted to open \(s.name) with a \(s.scheme): address; a tab nobody sees doesn't.)"
+            j["stoppedApp"] = s.name
+        }
+        if let u = t.stoppedAgentFile {
+            t.stoppedAgentFile = nil
+            r.text += "\n(\(AgentFiles.refusal))"
+            j["stopped"] = u
+        }
+        if r.json is [String: Any] { r.json = j }
         return r
     }
 
@@ -1122,7 +1140,7 @@ enum Live {
         rep.draw(in: frame.bounds)
         var pageRect = t.webView.convert(t.webView.bounds, to: frame)
         pageRect.size.height -= topInset(t)
-        page.draw(in: pageRect)
+        if t.warning == nil { page.draw(in: pageRect) }   // WebKit's warning is the window's, and is already drawn
         // The address bar's suggestions, a window of their own, where they sit over this one.
         if let (view, screen) = t.suggestDrawing, let shot = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.layoutSubtreeIfNeeded()
@@ -1164,6 +1182,26 @@ enum Live {
     /// The web view runs under the toolbar; the page starts below it (WebKit's automatic inset).
     static func topInset(_ t: Tab) -> CGFloat {
         max(0, t.webView.convert(t.webView.bounds, to: nil).maxY - (t.webView.window ?? t.window).contentLayoutRect.maxY)
+    }
+
+    /// An invisible link, button or frame much larger than the control a click is meant for, lying over it: how a page gets a click
+    /// for something else. A clear file field over its own button, or a label's, is the usual way to draw one and is left alone.
+    static func unseen(_ t: Tab, _ a: Args) async -> String? {
+        guard a.positional.count == 1, let f = try? await Drive.frame(t, a) ?? .some(nil) else { return nil }
+        return try? await Drive.call(t, Locate.library + """
+
+            const e = __toque.one(loc, nth), b = e.getBoundingClientRect();
+            const top = e.getRootNode().elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            if (!top || top === e || e.contains(top) || top.contains(e)) return null;
+            const c = top.closest('a[href], button, iframe, [role=button], [role=link], [onclick]');
+            if (!c || c.contains(e)) return null;
+            let clear = 1;
+            for (let x = c; x; x = x.parentElement) clear *= +getComputedStyle(x).opacity;
+            const r = c.getBoundingClientRect();
+            if (clear > 0.1 || r.width * r.height < 3 * b.width * b.height) return null;
+            const says = (c.getAttribute('aria-label') || c.innerText || c.src || '').trim().replace(/\\s+/g, ' ').slice(0, 80);
+            return 'a ' + ({ A: 'link', IFRAME: 'frame' }[c.tagName] || 'button') + (says ? ' "' + says + '"' : '');
+            """, ["loc": a.positional[0], "nth": a.options["nth"] ?? ""], frame: f?.info) as? String
     }
 
     /// What lies over the element a click was meant for (a notice, a dialog's shade), if anything (hopper#2416).

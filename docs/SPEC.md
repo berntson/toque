@@ -88,7 +88,7 @@ line, and Claude can work without stealing focus. In practice:
   (`Stores.main`); only private windows and named profiles have their own. Session cookies (many
   universities' single sign-ons and library proxies use nothing else) live only in WebKit's memory, so Toque keeps
   them as a browser that never quit would (`SessionCookies.swift`, `session.keepSignIns`, on): a
-  file only the user can read, rewritten a moment after the jar changes and when the app quits, set
+  sealed file only the user can read (Security, below), rewritten a moment after the jar changes and when the app quits, set
   at start before any tab loads. Profiles' jars are kept too, whether or not a tab of theirs is
   open (a `--keepalive-once` run has none; docket#2052). `relaunch` carries them even with the
   setting off. Quitting runs
@@ -166,7 +166,7 @@ is WebKit, maintained by Apple and patched through macOS updates. We get it for 
 
 Browser makers also carry work we do not: many platforms, hundreds of millions of users and their
 edge cases, an extension platform, sync, enterprise policy, crash reporting, accessibility audits,
-localization. We have one user, one platform, no extension platform to maintain, and no sync.
+localization. We have one user, one platform, no extension platform to maintain, and Apple's iCloud to sync through.
 
 What is left is the interface, which is the part that matters most day to day: tabs, address bar,
 history, bookmarks, logins, blocking, dark pages, the control channel. Each piece is small; there
@@ -195,7 +195,7 @@ Reader); we use only the public ones and build our own where needed.
   usual shapes.
 - **Claude drives it through `toque`** over a local socket, not the DevTools protocol. (See Claude below.)
 - **Data stays local**, in `~/Library/Application Support/Toque/` and WebKit's own store.
-  No telemetry, no sync for now.
+  No telemetry. Syncing goes through the user's own iCloud and is off until turned on ([SYNC.md](SYNC.md)).
 - **Reuse before building.** Candidate libraries are named with each feature. Licences: the
   ad blocking was AdGuard's code (GPL-3) until 23 December 2026 and is our own since,
   so Toque is MIT.
@@ -558,9 +558,11 @@ needed so far. The plan was:
   for saving. The page's own form comes first. `eval` and the other page-world refusals look for a
   filled password in every frame. Sign-in pages come up filled (`logins.fillOnLoad`, on by
   default; 31 October 2026): on each page load (looking each second for ten, for forms drawn later) of an HTTPS sign-in form (not a sign-up, with
-  both fields empty) on a host with one login that clearly belongs to it (`LoginStore.autoAccount`; with several, nothing is filled and the login menu asks), the username and
-  password are filled and never sent. Unlocked, at once; locked, the username, then one Touch ID in
-  the user's visible tab (Claude's tabs and hidden windows don't ask). A declined Touch ID isn't asked
+  both fields empty) on a host with one login that clearly belongs to it (`LoginStore.autoAccount`; with several, nothing is filled and the login menu asks), the username is filled
+  at once and the password at the user's first real click or key on the page (30 December 2026, hopper#2577: until then any script there, an
+  advert's too, could read it), and neither is sent. That click or key, and what follows it, waits for the password (1.5 s at most), so one on
+  Sign In finds it there; a click or key of Claude's fills nothing (`toque signin` does). Locked, one Touch ID in
+  the user's visible tab as the page loads (Claude's tabs and hidden windows don't ask), and a yes fills it then. A declined Touch ID isn't asked
   again on that host for 10 minutes. Hosts in `logins.autoSignIn` sign in instead. Automatic sign-in
   (`logins.autoSignIn`, a guiOnly list of exact hosts, empty by default; 24 October 2026):
   on a listed HTTPS host with one login (its own logins for that exact host if they come to one, else all it is offered; usernames differing only in case count as one: `LoginStore.autoAccount`), each page load (looking again 1.5 s later for forms
@@ -850,8 +852,10 @@ raise SIGPIPE and quit the browser; a long `TOQUE_HOME` gave a socket path past 
 - The commands stay the same words: `toque`'s data commands run from Shortcuts. Driving pages from outside is not
   possible on iOS, the one place the parity rule stops.
 - Blocking is the same engine in the app, and in Safari through eight content blockers and a web extension.
-- Between Mac and iPhone goes a file (`carry export`, `carry import`), which only adds. No syncing yet.
-  History, cookies and logins never go.
+- Devices are kept the same through iCloud (24 December 2026; [SYNC.md](SYNC.md) is the contract): bookmarks, history, open tabs, blocking
+  rules, and choices about sites and searching, deletions too; `sync.icloud`, off by default. A page can be sent to one device
+  (`toque send`, File › Send to). Cookies, logins, private windows and Claude's browsing never go. It needs a copy signed for iCloud.
+- A file (`carry export`, `carry import`), which only adds, does it without iCloud. History, cookies and logins never go in it.
 - Only public methods on iPhone, so that Apple can take it: WebKit's fingerprinting protection, a private one, is left out
   there (24 December 2026). `scripts/ios.sh testflight` uploads it for the developer account's own testers. The app ID and team are settings
   (`ios/Toque.xcconfig`; a copy's own in `ios/Mine.xcconfig`, out of Git), so that anyone can sign their own.
@@ -914,7 +918,7 @@ picks by the page's address. The code is `Sources/BrowserCore/Blocking/` and `Re
   main frame, a box named as an ad (a word of its id or class) at least 40 points high, with nothing in it but perhaps a label such as
   "Advertisement", is closed, and so is what held only that; in a row or a grid only its height goes. It comes back if it
   is filled. A box with words, a picture, a frame, a control, a background or a site's own component is left. Follows `blocking.cosmetic` and the lists' exceptions.
-- **Scriptlets** (`scriptlets.js`): 95 small scripts that disarm ad code, under uBlock's and AdGuard's names. A
+- **Scriptlets** (`scriptlets.js`): 96 small scripts that disarm ad code, under uBlock's and AdGuard's names. A
   page gets only the ones its rules name. Those of the main frame are user scripts in the page's own
   world before its code, so a site's Content Security Policy cannot stop them.
 - **What WebKit makes slow.** Its compiler joins all the expressions of a list into one machine. "A
@@ -923,8 +927,8 @@ picks by the page's address. The code is `Sources/BrowserCore/Blocking/` and `Re
   23 s and 180 MB). `request-method` conditions do not work (macOS 27), so `$method` rules are skipped.
 - **What is left out** is counted, never silent: `toque lists` ends with what the lists ask for that is not
   supported, scriptlets with an unknown name included; `toque lists convert --skipped` prints each rule.
-- **Trust.** Rules with `trusted-` scriptlets and written-out scripts count only from AdGuard's,
-  uBlock's and the news-site list and the user's own; `url()` in a style is refused from any.
+- **Trust.** Rules with `trusted-` scriptlets and written-out scripts count only from AdGuard's and
+  uBlock's lists and the user's own; a site list has no way to ask for either. `url()` in a style is refused from any.
 
 Measured against AdGuard's code with the same lists (23 December 2026): converting 1.8 s against 7.6;
 a test page of many frames and ad requests 153 ms against 661 (91 with no blocking); on 48 sites, the
@@ -939,8 +943,34 @@ Lists (built 18 October 2026): uBlock Origin's defaults from its CDN, where each
 `!#include` files folded in (the plain filters.txt is a third of the list), with uBlock's `!#if`
 sections kept as Safari would and scriptlets that add an API Safari lacks dropped (`FilterCompiler`); EasyPrivacy, Peter Lowe's list, URLhaus;
 AdGuard Base, Tracking Protection, Annoyances, Social Media; AdGuard URL Tracking for parameters
-only; one for news sites (group `paywalls`).
-The annoyance lists (`blocking.annoyances`) and the news-site list (`blocking.paywalls`) can each be switched off; both are on by default. `$badfilter` rules do reach every active list (the user's rules
+only.
+
+**Articles shown whole** (29 December 2026, hopper#2599; `Resources/blocking/whole.js`, whose comments say why). One rule that names no
+site, with `blocking.paywalls` (and `blocking.cosmetic`), in the page's main frame and a script world of its own; on the iPhone too, and in Safari there.
+It acts only where the page says it is paid (schema.org's `isAccessibleForFree`, `article:content_tier`) or carries the marks of it,
+and only with more than 900 characters of the article in the page, as text or as its `articleBody`. It shows what of that is
+hidden, cut short, blurred or faded, takes away boxes over the page and lets it scroll. It leaves alone a box with a password field, a cookie
+notice, and any box within 4 seconds of a click. It asks the site for nothing: text that never came stays missing, and the page as it
+was. It looks again as the page changes, for at most about a thirtieth of the time. A site it doesn't manage needs a line in a
+site list. `scripts/whole-check.sh` has a made-up page for each case.
+
+**Site lists** (28 December 2026, hopper#2595; the format is in [SITE-LISTS.md](SITE-LISTS.md)). What to do on particular sites is
+a bolt-on, in a format of our own that can't run a script, fetch or redirect anything: a text file of sites, with
+`block`, `allow`, `hide`, `remove`, `style`, `drop`, `forget`, `stop inline scripts` and `set` under each. Toque
+comes without any and never downloads one; it used to fetch one for news sites daily from its author's page, and one person's download
+should not reach into every page. `toque lists add FILE` checks a file strictly (one line it can't read or use
+and the file is refused, with the lines), copies it to `site-lists/` in Toque's home and converts it; `lists remove`
+takes it off. `SiteLists.swift` turns each line into rules `FilterCompiler` reads, so there is one engine. Their blocks and exceptions on
+a site they name are `important`: the filter lists' exceptions (EasyPrivacy lets a tag manager through everywhere) don't undo them; the
+user's own rules still win. `everywhere` takes only `block`, so no list runs anything on every page. `stop inline scripts` adds a
+content policy to the page before its first script is read (a scriptlet, `stop-inline-scripts`), since WebKit's rules can't pick those out. A list's `group: paywalls` puts it
+under the setting `blocking.paywalls`. A build can bring lists of its own in its `site-lists` resource folder, from `BoltOns/site-lists/`: the
+iPhone app does, having no `toque`; a list in the home folder is used over one of the same name.
+For one news site at once, `toque paywalls add SITE` writes
+three rules in the user's own (remove the cookies scripts can see and the two storages, where sites count articles read),
+or with `--hide SELECTOR` one that hides a box.
+
+The annoyance lists (`blocking.annoyances`) and the site lists for news sites (`blocking.paywalls`) can each be switched off; both are on by default. `$badfilter` rules do reach every active list (the user's rules
 too): before converting, the rules any list cancels with `RULE$badfilter` are taken out of all of
 them (Blocklists.Badfilters), as uBlock does. uBlock unbreak cancels about 400 rules this way,
 among them Peter Lowe's `||t.co^`, which had blocked every link on X (10 November 2026).
@@ -1053,6 +1083,11 @@ palette, which previews the level on the page while it is chosen).
   for that moment, nothing drawn) once it has loaded, and when its own light and dark switch turns: dark if
   what lies under the whole page is dark and at least four fifths of what is in view is. Otherwise Dark
   Reader darkens it. A site turned on by hand (`toque dark on`) is darkened either way.
+- Words on a light picture keep the colour the page gave them: a product shot with its pale ground in it stays
+  light, so pale words on it could not be read (hopper#2524). What has a ground of its own there, such as a button, is darkened as usual.
+- A dark logo on a clear ground (an `img`, nearly all of it dark, or half of an SVG's, and no light parts) is turned light where it lies on a
+  darkened ground: it was black on black (hopper#2535). Not photographs, nor one the page already turns itself. Each picture is looked at
+  as it comes within 600 points of the window.
 - No white flash: dark background on the web view and the stylesheet injected before first paint.
 - Brightness, contrast and sepia as settings, like the extension.
 - Alternative if the library fights WebKit: load the Dark Reader extension itself (as in A above).
@@ -1115,6 +1150,8 @@ keystrokes go there; focus waits for `CGSSessionScreenIsLocked` and goes the mom
 
 ## Security
 
+[SECURITY.md](SECURITY.md) is the short account for people who use Toque: what is WebKit's, what Toque adds, what isn't covered. Keep it true to this section.
+
 - Logins: as in M3, in the password manager, which has its own security model, or in the Mac's keychain. There macOS ties the item to
   the app's signature, and Toque asks for Touch ID itself, so a changed Toque signed the same way could read it without asking.
 - The control socket is owner-only (0600 in a 0700 folder). Anything running as the user can use
@@ -1140,16 +1177,78 @@ keystrokes go there; focus waits for `CGSSessionScreenIsLocked` and goes the mom
   answers only `browser://` pages. Login settings change only in the Settings window, which `toque`
   cannot reach (a `browser://settings` tab shows them read-only).
 - WebKit security fixes arrive with macOS updates; the app needs no engine updates of its own.
+- **What Claude did** (29 December 2026, hopper#2603; `ActionLog.swift`). Every command from `toque` leaves a line in `actions/YYYY-MM.jsonl` in
+  Toque's home (0600, a year kept): when, the session, the tab, the command with its words (300 characters of each), the name of the control it was for, the page's address without its
+  query, and any error. Looking round the browser itself is left out, and reading a page is one line, not one for each look. A private window's
+  addresses and words are not kept, nor what went into a page showing a password or a secret, nor a cookie's or stored item's value. The user reads it under History > Show What Claude Did (`browser://actions`), Claude with `toque actions`. It is a
+  record, not a proof: any program running as the user can edit the file.
+- **Stop Claude** (History menu, ⌃⌘., the palette, and the page above). From then on every `toque` command is refused, whoever types it and with
+  the app open or closed, a command under way fails at its next step, and pages Claude was loading stop. It lasts, over a quit too, until the
+  user chooses Let Claude Continue; no command can, and the page's button needs the user's own click a moment before, so no script left in it can. There is no list of actions to ask about first: the user did not want one.
+- **Extensions** (30 December 2026, hopper#2608). What works on pages by itself (dark pages, blocking, logins) is a feature. A connection to
+  an outside service, or a script only this user wants, is an extension, listed in Settings › Extensions as Safari does: its name (`@title`), the
+  sites it sees, and a switch (`toque ext on|off NAME`; `// @off` in its file). The iPhone's Settings has the section too, for a service only, since scripts are the Mac's.
+  Chrome's and Safari's own extensions are not loaded (WebKit's `WKWebExtensionController` could): one that reads every page is among the main ways a browser is broken into.
+- **Page reports** (hopper#2602; `PageReports.swift`). The core reports nothing to anyone. A compiled bolt-on may set a reporter, a service the
+  user asked to be told which pages they open; both apps then give it each page of the user's as it finishes loading, with its title (waited for, a second at most) and
+  whether it was private, and a picture if it asks. Never Claude's pages, Toque's own, files, or servers on this machine. It is an
+  extension to the user: the Extensions section says what it sees and how it stands, has its switch once it is connected (off, the core hands it nothing), and
+  opens its own page as a sheet, where the user connects it. Only the Settings window can do these, never `toque`.
+- **Pages that mislead.** `snapshot` adds what a button or link shows when the name it gives screen readers says something else, and `click` refuses when a large
+  invisible link, button or frame lies over its target.
+  `scripts/actions-check.sh` checks these three, with pages that try to turn Claude or Toque's own pages against the user (`test/hostile`).
+- **Separate sites** (29 December 2026, hopper#2600; `privacy.separateSites`, off unless turned on, read once at the start). Each site
+  inside a page gets a process of its own, as in Chrome (WebKit's Site Isolation), so one that breaks in can't read the page around it, and a stuck frame
+  no longer stops the page. WebKit 626.1 (macOS 27.3) still calls it unstable and has it off; its main branch turned it on for browsers on
+  12 December 2026 (627.1). In macOS 27.0 a page after one with a frame was never drawn; 27.3.1 draws it. The Mac only: the
+  iPhone app uses no private methods. A frame stuck in its own process holds up only commands for it (`Drive.call`,
+  `unanswered`, by process); WebKit asks every process for the list of frames, so while one is stuck there is no list and commands go on with
+  the page itself. `toque frames --json` gives each frame's process. `TOQUE_TEST_FEATURES=SiteIsolationEnabled` turns it on in a scratch
+  instance (`None`: off), so every check can be run both ways. It crashed once in some 60 sites, in WebKit's own code for animations drawn apart from the
+  page (`RemoteLayerTreeNode`), so the setting turns those two features off with it, and animations run as they did before. `scripts/apart-check.sh` checks the stuck
+  frame.
+- **Dangerous sites.** WebKit asks Apple's safe-browsing service about each page, as Safari does, and covers a deceptive or
+  harmful one with its own warning. The warning lies over the page: `text` still reads what is under it, so the replies of `open`, `new`
+  and `where` say that it shows, and `shot` draws it (28 December 2026; before that `shot` drew the page and hid it).
+- **Plain http** (28 December 2026, hopper#2575). With `links.preferHTTPS` (on) a page loads over https when it can. A site with only http
+  shows WebKit's warning first; Continue there sets the site's `http` setting to `allow`, because WebKit itself would ask again at
+  every page. An allowed site loads as asked for, with no try at https. This Mac and the local network (`PlainHTTP.swift`) are never asked about. A page that came
+  over http says "Not Secure —" before its name in the address box, except one from this Mac. In Claude's hidden tabs, where nobody
+  sees the warning, the page loads and the command's reply says "Not secure". The iPhone does the same.
+- **Other apps** (28 December 2026, hopper#2576; `OtherApps.swift`). A page's address for another app (`zoommtg:`, `slack:`) opens it only
+  after a sheet, "Allow SITE to open “App”?"; "Always allow on this site" adds the kind of address to the site's `apps`
+  setting. No question for an address the user typed or gave to `toque open`, nor for an email link the user clicked.
+  A page's own `click()` looks to WebKit like the user's, so only a real click or key in the last second and a half counts.
+  An embedded frame may ask only after one. After a no, the page can't ask again without a click until the next page. A tab in the
+  background doesn't ask, as the sheet would bring it forward. A hidden tab of Claude's
+  opens an app only when Claude clicked; otherwise the reply says what the page wanted.
+- **Files a page saves by itself** (30 December 2026, hopper#2579; `AskToSave.swift`). A download the user did not click for comes with a sheet,
+  "Allow SITE to download files?", once for each site: Allow is kept as the site's `downloads` setting (allow, deny, ask); a no lasts until the next
+  page. Clicked for: a real click or key in that page in the last 30 seconds, or one that began the load, however late its server answers. No
+  question either for an address the user opened, for a tab with a download folder of its own, with `downloads.ask` on (the save panel is the question), or in Claude's tabs, whose
+  commands say that a download began. A tab in the background asks when it is next looked at. `scripts/files-check.sh`. Not on the iPhone.
+- **Session cookies are sealed** (28 December 2026, hopper#2578; `CookieSeal.swift`). `session-cookies.sealed` is AES-GCM (CryptoKit's combined form: nonce,
+  text, tag) around JSON, a list of jars each with its cookies. The key is the item "Toque Cookies" in the login keychain,
+  which macOS gives to no other app without asking the user. A plain `session-cookies.json` from an earlier build is read once and
+  removed when the sealed file is known to open. Where there is no key (a build without a certificate, a locked keychain)
+  Toque writes the plain file, 0600, as before; it never asks. Losing the key costs only the session cookies.
+  Not covered: WebKit's own cookie file in `~/Library/HTTPStorages` (persistent cookies), which any program running as the user can read,
+  and a program that drives `toque` itself. `scripts/safety-check.sh` and `scripts/jar-check.sh` test these three.
 - **Window place** (27 October 2026): WebKit asks the app where its window is (private
   `_webView:getWindowFrameWithCompletionHandler:`) for `outerWidth`, `outerHeight`, `screenX` and
   `screenY`. Unanswered, pages saw a 0×0 window, and one site's sign-in hung. The default (`window plain`) is the
   page's own size plus the toolbar, at the screen's top-left: nothing the page could not already
   read. The site setting `window real` gives the true frame where a site needs it. Rule for privacy (27 October 2026):
   tell sites no more than they need, and loosen per site only when the extra privacy breaks something.
-- **Safari's extras, per site** (30 November 2026, hopper#2108). WKWebView lacks `window.safari` and `ApplePaySession`; an optional
-  extension, not included here, can supply them for sites that expect them. The site switch `safari` chooses `full` (unset),
-  `plain` (a simpler version) or `off`. A script declares it with `@when safari=…`, and Toque injects an extension only where
-  the page's site allows it.
+- **What Toque says it is** (`privacy.looksLike`, `safari` unless set; Settings › Websites; the Mac only; 30 December 2026, hopper#2608, before that an
+  extension, hopper#2108). As Safari, the user agent is this Mac's Safari's, and pages get what a WKWebView lacks of Safari's own: `window.safari`,
+  and `ApplePaySession`, always "not available" (`PageScripts.safari`; `safariNative` makes their functions print as WebKit's do). As
+  `toque`, neither is added and the user agent ends in Toque's name and version. A site's own `safari` overrides it: `full`, `plain` (without `safariNative`, which
+  a few sites refuse a page for) or `off`, as `toque`. An extension can still go by the switch with `@when safari=…`.
+- **Paywalls, per site** (30 December 2026, hopper#2608). A site's `paywalls`, `on` or `off`, overrides `blocking.paywalls` for `whole.js` and for the lines
+  of `group: paywalls` lists (`PaywallSites` cuts each list to the sites wanted), so they can be off everywhere and on where the user asks, or
+  the other way round. A change has the lists converted again. On everywhere costs little: on six large sites `whole.js` took 3 to 11 ms in all where the page doesn't
+  say it is paid, and 77 ms on one that does.
 - **Fingerprinting and what pages read** (tested 26 October 2026, hopper#476; reviewed 31
   October 2026, hopper#906; `docs/PRIVACY.md` has the signal-by-signal table against Mac, Private
   and iPhone Safari, `test/privacy.html` and `test/echo.py` measure it). Toque tells pages what
@@ -1171,6 +1270,11 @@ keystrokes go there; focus waits for `CGSSessionScreenIsLocked` and goes the mom
   noised, the window's size as the screen), without the rest of Private Browsing's set; the site
   setting `fingerprinting off` turns it off for a site that breaks. Declined: `private-safari` in all
   browsing (hopper#907). Global Privacy Control is off, as Safari (hopper#908).
+- **Following the mouse** (`privacy.blockMouseMoves`, off by default; hopper#2516, 25 December 2026). On, a script
+  in a world of its own stops trusted `mousemove`, `pointermove` and `pointerrawupdate` on the window, before the
+  page's listeners and in every frame, while no button is held (by `buttons`, or a press not yet released: WebKit takes `buttons` from the real mouse, so a drag Claude makes says 0) and the pointer is not locked. `mouseover`, `mouseenter` and CSS
+  hover still work. The site setting `mousemoves allow|block` (the top page's site decides) overrides it, as does
+  View › Let This Site Follow the Mouse (`mouse.toggle`), which reloads. The Mac only.
 - **A site's mobile version** (hopper#909, 23 December 2026): `toque site HOST version mobile`, or View ›
   Show Mobile Version of This Site, says iPhone Safari's user agent there. Screen, touch and GPU stay the Mac's.
 - **Sign-ins renewed in a frame** (`privacy.framedSignIns`, hopper#1988, 23 December 2026; empty by

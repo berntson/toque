@@ -45,8 +45,8 @@ def target(name, src, bundle, settings, kind, ext, core, scripts=(), depends=(),
     products.append(product)
     deps, files = [], []
     if core:
-        deps = [add("core" + name, "XCSwiftPackageProductDependency", productName="BrowserCore")]
-        files = [add("corefile" + name, "PBXBuildFile", productRef=deps[0])]
+        deps = [add(p + name, "XCSwiftPackageProductDependency", productName=p) for p in core]
+        files = [add("file" + p + name, "PBXBuildFile", productRef=d) for p, d in zip(core, deps)]
     phases = [add("sources" + name, "PBXSourcesBuildPhase", buildActionMask=2147483647, files=[], runOnlyForDeploymentPostprocessing=0),
               add("frameworks" + name, "PBXFrameworksBuildPhase", buildActionMask=2147483647, files=files, runOnlyForDeploymentPostprocessing=0),
               add("resources" + name, "PBXResourcesBuildPhase", buildActionMask=2147483647, files=[], runOnlyForDeploymentPostprocessing=0)]
@@ -67,19 +67,19 @@ runpath = "$(inherited) @executable_path/Frameworks @executable_path/../../Frame
 blockers = [f"Blocker{i}" for i in range(BLOCKERS)]
 for i, b in enumerate(blockers):
     target(b, "Blocker", f"{APP}.blocker{i}", dict(INFOPLIST_FILE="Blocker.plist", CODE_SIGN_ENTITLEMENTS="Toque.entitlements", SKIP_INSTALL="YES", LD_RUNPATH_SEARCH_PATHS=runpath,
-           INFOPLIST_KEY_CFBundleDisplayName=f"Blocker {i + 1}"), "app-extension", "appex", False)
-target("ToqueSafari", "Safari", APP + ".safari", dict(INFOPLIST_FILE="Safari.plist", CODE_SIGN_ENTITLEMENTS="Toque.entitlements", SKIP_INSTALL="YES", LD_RUNPATH_SEARCH_PATHS=runpath), "app-extension", "appex", True,
-       scripts=[("Scripts", copy + 'rm -rf "$to/blocking"; cp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp "$PROJECT_DIR/../Resources/blocking/smart.js" "$PROJECT_DIR/../Resources/blocking/gaps.js" "$to/"\n"$PROJECT_DIR/../scripts/ios-scriptlets.py" "$PROJECT_DIR/../Resources/blocking/scriptlets.js" "$to/scriptlets.js"\ncp "$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png" "$to/icon.png"\n')])
-target("Toque", "Toque", APP, dict(INFOPLIST_FILE="Toque.plist", CODE_SIGN_ENTITLEMENTS="Toque.entitlements", ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks",
+           INFOPLIST_KEY_CFBundleDisplayName=f"Blocker {i + 1}"), "app-extension", "appex", [])
+target("ToqueSafari", "Safari", APP + ".safari", dict(INFOPLIST_FILE="Safari.plist", CODE_SIGN_ENTITLEMENTS="Toque.entitlements", SKIP_INSTALL="YES", LD_RUNPATH_SEARCH_PATHS=runpath), "app-extension", "appex", ["BrowserCore"],
+       scripts=[("Scripts", copy + 'rm -rf "$to/blocking"; cp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp "$PROJECT_DIR/../Resources/blocking/smart.js" "$PROJECT_DIR/../Resources/blocking/gaps.js" "$PROJECT_DIR/../Resources/blocking/whole.js" "$to/"\n"$PROJECT_DIR/../scripts/ios-scriptlets.py" "$PROJECT_DIR/../Resources/blocking/scriptlets.js" "$to/scriptlets.js"\ncp "$PROJECT_DIR/Toque/Assets.xcassets/AppIcon.appiconset/icon.png" "$to/icon.png"\n')])
+target("Toque", "Toque", APP, dict(INFOPLIST_FILE="Toque.plist", CODE_SIGN_ENTITLEMENTS="$(TOQUE_ENTITLEMENTS)", ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks",
        INFOPLIST_KEY_UIApplicationSceneManifest_Generation="YES", INFOPLIST_KEY_UILaunchScreen_Generation="YES", INFOPLIST_KEY_UISupportedInterfaceOrientations="UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad="UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
        INFOPLIST_KEY_NSCameraUsageDescription="A website you are using asks for the camera.", INFOPLIST_KEY_NSMicrophoneUsageDescription="A website you are using asks for the microphone.",
-       INFOPLIST_KEY_NSLocationWhenInUseUsageDescription="A website you are using asks where you are.", INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription="Saves a picture from a page."), "application", "app", True,
-       scripts=[("Page scripts", copy + 'rm -rf "$to/blocking" "$to/vendor"; mkdir -p "$to/vendor"\ncp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp -R "$PROJECT_DIR/../Resources/vendor/darkreader.js" "$PROJECT_DIR/../Resources/vendor/readability" "$to/vendor/"\n')],
+       INFOPLIST_KEY_NSLocationWhenInUseUsageDescription="A website you are using asks where you are.", INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription="Saves a picture from a page."), "application", "app", ["BrowserCore", "CloudSync", "Extras"],
+       scripts=[("Page scripts", copy + 'rm -rf "$to/blocking" "$to/vendor"; mkdir -p "$to/vendor"\ncp -R "$PROJECT_DIR/../Resources/blocking" "$to/"\ncp -R "$PROJECT_DIR/../Resources/vendor/darkreader.js" "$PROJECT_DIR/../Resources/vendor/readability" "$to/vendor/"\nrm -rf "$to/site-lists"; [ ! -d "$PROJECT_DIR/../BoltOns/site-lists" ] || cp -R "$PROJECT_DIR/../BoltOns/site-lists" "$to/"\n')],
        depends=blockers + ["ToqueSafari"], embeds=blockers + ["ToqueSafari"])
 targets = targets[-1:] + targets[:-1]
 
-plists = [add("file" + n, "PBXFileReference", lastKnownFileType="text.plist.xml", path=n, sourceTree="<group>") for n in ("Toque.plist", "Blocker.plist", "Safari.plist", "Toque.entitlements")]
+plists = [add("file" + n, "PBXFileReference", lastKnownFileType="text.plist.xml", path=n, sourceTree="<group>") for n in ("Toque.plist", "Blocker.plist", "Safari.plist", "Toque.entitlements", "Cloud.entitlements")]
 plists.append(add("xcconfig", "PBXFileReference", lastKnownFileType="text.xcconfig", path="Toque.xcconfig", sourceTree="<group>"))
 main = add("main", "PBXGroup", children=groups + plists + [add("products", "PBXGroup", children=products, name="Products", sourceTree="<group>")], sourceTree="<group>")
 base = dict(CLANG_ENABLE_MODULES="YES", IPHONEOS_DEPLOYMENT_TARGET="26.2", SDKROOT="iphoneos", ALWAYS_SEARCH_USER_PATHS="NO")

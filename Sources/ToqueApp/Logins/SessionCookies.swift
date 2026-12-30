@@ -5,7 +5,7 @@ import WebKit
 // Sign-ins that last only for the session. Session cookies (no expiry) live only in WebKit's
 // memory, so a quit loses them, and with them sign-ins such as a university's single sign-on and library
 // proxy, whose cookies are all session cookies. Toque keeps them as a browser that never quit
-// would: a file only the user can read, rewritten a moment after the jar changes and when the app
+// would: a sealed file (CookieSeal.swift), rewritten a moment after the jar changes and when the app
 // quits, and set at start before any tab loads (`session.keepSignIns`; a relaunch carries them
 // even when that is off). Whether a sign-in still works is the site's call: a server that has
 // timed the session out ignores the cookie. `KeepAlive` keeps such sessions from going idle.
@@ -25,7 +25,9 @@ import WebKit
 
 @MainActor
 enum SessionCookies {
-    static var file: URL { Paths.home.appendingPathComponent("session-cookies.json") }
+    static var file: URL { Paths.home.appendingPathComponent("session-cookies.sealed") }
+    /// The same unsealed: written by builds before the seal, and where there is no key for one.
+    private static var plainFile: URL { Paths.home.appendingPathComponent("session-cookies.json") }
     /// Written by builds before session cookies were kept across every quit (relaunch only).
     private static var oldFile: URL { Paths.home.appendingPathComponent("relaunch-cookies.json") }
 
@@ -166,21 +168,28 @@ enum SessionCookies {
     static func write() {
         if keep, !ready { return }
         guard keep, !snapshot.isEmpty, let d = try? JSONSerialization.data(withJSONObject: snapshot, options: .sortedKeys) else {
-            try? FileManager.default.removeItem(at: file)
+            for f in [file, plainFile] { try? FileManager.default.removeItem(at: f) }
             written = Data()
             return
         }
-        guard d != written || !FileManager.default.fileExists(atPath: file.path) else { return }
+        let sealed = CookieSeal.seal(d), to = sealed == nil ? plainFile : file
+        guard d != written || !FileManager.default.fileExists(atPath: to.path) else { return }
         // Made 0600 before the cookies go in, then moved over the old file in one step.
-        let tmp = file.appendingPathExtension("tmp")
-        FileManager.default.createFile(atPath: tmp.path, contents: d, attributes: [.posixPermissions: 0o600])
-        if rename(tmp.path, file.path) == 0 { written = d }
+        let tmp = to.appendingPathExtension("tmp")
+        FileManager.default.createFile(atPath: tmp.path, contents: sealed ?? d, attributes: [.posixPermissions: 0o600])
+        guard rename(tmp.path, to.path) == 0 else { return }
+        written = d
+        // The plain file goes only once the sealed one on disk is known to open.
+        if sealed != nil, FileManager.default.fileExists(atPath: plainFile.path), (try? Data(contentsOf: file)).flatMap(CookieSeal.open) == d {
+            try? FileManager.default.removeItem(at: plainFile)
+        }
     }
 
     /// Puts the last run's session cookies back; call before any tab loads.
     static func restore() async {
-        for f in [oldFile, file] {
-            guard let d = try? Data(contentsOf: f), let o = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { continue }
+        // A plain file beside a sealed one is the newer: a run that had no key wrote it.
+        for f in [oldFile, file, plainFile] {
+            guard let raw = try? Data(contentsOf: f), let d = f == file ? CookieSeal.open(raw) : raw, let o = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { continue }
             for jar in o {
                 let name = jar["profile"] as? String ?? ""
                 guard let store = name.isEmpty ? Stores.main : try? Stores.profile(name) else { continue }
@@ -193,7 +202,7 @@ enum SessionCookies {
         await trim(Stores.main)
         for s in Stores.loaded.values { await trim(s) }
         try? FileManager.default.removeItem(at: oldFile)
-        if !Settings.bool("session.keepSignIns") { try? FileManager.default.removeItem(at: file) }
+        if !Settings.bool("session.keepSignIns") { for f in [file, plainFile] { try? FileManager.default.removeItem(at: f) } }
     }
 
     // MARK: Watching the jar

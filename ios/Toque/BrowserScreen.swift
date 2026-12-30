@@ -1,4 +1,5 @@
 import BrowserCore
+import CloudSync
 import SwiftUI
 import WebKit
 
@@ -52,7 +53,7 @@ struct BrowserScreen: View {
     @ViewBuilder private func page(_ t: PhoneTab) -> some View {
         ZStack {
             // The page itself never moves: a web view that does loses its place under the clock.
-            if t.failure == nil, t.url != nil, let w = t.web { PageView(web: w, away: landed).ignoresSafeArea().opacity(flying ? 0 : 1) }
+            if t.failure == nil, t.url != nil, let w = t.web { PageView(web: w, away: landed).id(ObjectIdentifier(w)).ignoresSafeArea().opacity(flying ? 0 : 1) }
             if t.failure != nil || t.url == nil {
                 Group { if let f = t.failure { FailureView(failure: f, retry: t.reload) } else { StartView() } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -197,13 +198,12 @@ struct Bar: View {
             } else { Image(systemName: "magnifyingglass").foregroundStyle(.secondary).frame(width: 40) }
             Button { phone.editing = true } label: {
                 HStack(spacing: 4) {
-                    if tab.url?.scheme == "http" { Image(systemName: "lock.slash").font(.footnote).foregroundStyle(.orange) }
-                    Text(tab.url == nil ? "Search or enter address" : tab.site.isEmpty ? tab.title : tab.site).lineLimit(1)
+                    Text(tab.url == nil ? "Search or enter address" : (tab.notSecure ? "Not Secure — " : "") + (tab.site.isEmpty ? tab.title : tab.site)).lineLimit(1).minimumScaleFactor(tab.notSecure ? 0.7 : 1)
                         .foregroundStyle(tab.url == nil ? .secondary : .primary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 46).contentShape(.rect)
             }
-            .accessibilityLabel(tab.url == nil ? "Search or enter address" : "Address, \(tab.site)")
+            .accessibilityLabel(tab.url == nil ? "Search or enter address" : "Address, \(tab.notSecure ? "Not Secure, " : "")\(tab.site)")
             if tab.url != nil {
                 Button { if tab.loading { tab.web?.stopLoading() } else { tab.reload() } } label: {
                     Image(systemName: tab.loading ? "xmark" : "arrow.clockwise").font(.system(size: 15, weight: .medium)).frame(width: 40, height: 46).contentShape(.rect)
@@ -245,6 +245,7 @@ struct Bar: View {
                 Section {
                     Button(phone.isBookmarked(tab) ? "Remove Bookmark" : "Add Bookmark", systemImage: phone.isBookmarked(tab) ? "bookmark.slash" : "bookmark") { phone.toggleBookmark(tab) }
                     Button("Share…", systemImage: "square.and.arrow.up") { tab.url.map { Share.show([$0]) } }
+                    SendButtons(tab: tab)
                     if tab.canGoForward { Button("Forward", systemImage: "chevron.forward") { tab.web?.goForward() } }
                 }
             }
@@ -262,6 +263,17 @@ struct Bar: View {
         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("More")
     }
 }
+
+/// "Send to MacBook": the page opens there in a new tab. One for each of the user's other devices.
+struct SendButtons: View {
+    @Environment(Phone.self) private var phone
+    let tab: PhoneTab
+    var body: some View {
+        let _ = phone.changes
+        ForEach(Syncer.shared.devices, id: \.id) { d in Button("Send to \(d.name)", systemImage: d.symbol) { phone.send(tab, to: d) } }
+    }
+}
+extension Sync.Device { var symbol: String { kind == "mac" ? "laptopcomputer" : kind } }
 
 /// What can be done to this page.
 struct PageMenu: View {

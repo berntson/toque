@@ -11,6 +11,8 @@ import Foundation
 //   // @command                                         (not run on pages; `toque ext run NAME`)
 //   // @when safari=full|plain                         (only where that site switch has one of these
 //                                                       values, an unset one counting as its default)
+//   // @off                                             (kept, but not run: `toque ext on NAME`)
+//   // @title What Settings calls it                    (default its name)
 //   // @note what it is for
 //
 // Page scripts reach open tabs on their next load (`ext reload` after editing a file by hand);
@@ -24,18 +26,20 @@ public struct Extension {
     public let frames: String
     public let command: Bool
     public let note: String
+    public let title: String
     /// Site switches this runs under: key → allowed values (`@when safari=full|plain`; hopper#2108).
     public let when: [String: [String]]
+    public let off: Bool
     public let body: String
     public let file: URL
 
     public var dictionary: [String: Any] {
-        ["name": name, "match": match, "world": world, "runAt": runAt, "frames": frames, "command": command, "note": note, "when": when, "file": file.path]
+        ["name": name, "match": match, "world": world, "runAt": runAt, "frames": frames, "command": command, "note": note, "title": title, "when": when, "on": !off, "file": file.path]
     }
 
     /// Whether it runs on a page whose site switches read `value` (nil: unset, so the default).
     public func runs(_ value: (String) -> String?) -> Bool {
-        when.allSatisfy { key, allowed in allowed.contains(value(key) ?? SiteSettings.defaults[key] ?? "") }
+        when.allSatisfy { key, allowed in allowed.contains(value(key) ?? SiteSettings.fallback(key) ?? "") }
     }
 }
 
@@ -69,7 +73,7 @@ public enum Extensions {
         return Extension(name: file.deletingPathExtension().lastPathComponent, match: match.isEmpty ? ["*"] : match,
                          world: meta["world"] == "page" ? "page" : "isolated", runAt: meta["run-at"] == "start" ? "start" : "end",
                          frames: meta["frames"] == "all" ? "all" : "main", command: meta["command"] != nil,
-                         note: meta["note"] ?? "", when: parseWhen(meta["when"] ?? ""), body: text, file: file)
+                         note: meta["note"] ?? "", title: meta["title"].flatMap { $0.isEmpty ? nil : $0 } ?? file.deletingPathExtension().lastPathComponent, when: parseWhen(meta["when"] ?? ""), off: meta["off"] != nil, body: text, file: file)
     }
 
     /// `safari=full|plain, other=on` → ["safari": ["full", "plain"], "other": ["on"]].
@@ -85,7 +89,7 @@ public enum Extensions {
 
     /// Writes an extension, header first. Replaces one of the same name.
     public static func write(name: String, body: String, match: String?, world: String?, runAt: String?, frames: String?,
-                             command: Bool, note: String?, when: String? = nil, actor: String) throws -> URL {
+                             command: Bool, note: String?, title: String? = nil, when: String? = nil, actor: String) throws -> URL {
         guard valid(name) else { throw CoreError("an extension name is letters, digits, dots, dashes and underscores") }
         if let w = world, !["page", "isolated"].contains(w) { throw CoreError("--world page|isolated") }
         if let r = runAt, !["start", "end"].contains(r) { throw CoreError("--run-at start|end") }
@@ -106,6 +110,7 @@ public enum Extensions {
         if !command, let runAt { head.append("// @run-at \(runAt)") }
         if !command, let frames { head.append("// @frames \(frames)") }
         if !command, let when { head.append("// @when \(when)") }
+        if let title { head.append("// @title \(title)") }
         if let note { head.append("// @note \(note)") }
         // A body that brings its own header keeps it; ours goes above.
         let f = folder.appendingPathComponent("\(name).js")
@@ -117,8 +122,18 @@ public enum Extensions {
         (try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(name).js"))) != nil
     }
 
+    /// The file says it itself: `// @off` in its header.
+    static func turn(_ e: Extension, on: Bool) throws {
+        guard e.off == on else { return }
+        var lines = e.body.components(separatedBy: "\n")
+        let header = lines.prefix { $0.trimmingCharacters(in: .whitespaces).isEmpty || $0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.count
+        if on { for i in (0..<header).reversed() where lines[i].range(of: #"^\s*//\s*@off\b"#, options: [.regularExpression, .caseInsensitive]) != nil { lines.remove(at: i) } }
+        else { lines.insert("// @off", at: min(1, header)) }
+        try lines.joined(separator: "\n").write(to: e.file, atomically: true, encoding: .utf8)
+    }
+
     static func line(_ e: Extension) -> String {
-        let where_ = e.command ? "command" : "\(e.match.joined(separator: ", ")) · \(e.world) · \(e.runAt)\(e.frames == "all" ? " · all frames" : "")\(e.when.isEmpty ? "" : " · when " + e.when.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.joined(separator: "|"))" }.joined(separator: ", "))"
+        let where_ = (e.off ? "off · " : "") + (e.command ? "command" : "\(e.match.joined(separator: ", ")) · \(e.world) · \(e.runAt)\(e.frames == "all" ? " · all frames" : "")\(e.when.isEmpty ? "" : " · when " + e.when.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.joined(separator: "|"))" }.joined(separator: ", "))")
         return "\(e.name.padding(toLength: 22, withPad: " ", startingAt: 0)) \(where_)\(e.note.isEmpty ? "" : "  — \(e.note)")"
     }
 
@@ -132,17 +147,21 @@ public enum Extensions {
             let all = all()
             return Reply(all.map(\.dictionary), all.isEmpty ? "No extensions yet (\(folder.path))." : all.map(line).joined(separator: "\n"))
         case "ext add":
-            guard let n = a[0] else { throw CoreError("ext add NAME (CODE | --file PATH) [--match HOSTS] [--world page|isolated] [--run-at start|end] [--frames all] [--when KEY=V|V] [--command]") }
+            guard let n = a[0] else { throw CoreError("ext add NAME (CODE | --file PATH) [--match HOSTS] [--world page|isolated] [--run-at start|end] [--frames all] [--when KEY=V|V] [--command] [--title NAME]") }
             let body: String
             if let f = a.options["file"] { body = try String(contentsOfFile: (f as NSString).expandingTildeInPath, encoding: .utf8) }
             else if a.positional.count > 1 { body = a.positional.dropFirst().joined(separator: " ") }
             else { throw CoreError("give the code as text or --file PATH") }
             let f = try write(name: n, body: body, match: a.options["match"], world: a.options["world"], runAt: a.options["run-at"],
-                              frames: a.options["frames"], command: a.flags.contains("command"), note: a.options["note"], when: a.options["when"], actor: a.actor)
+                              frames: a.options["frames"], command: a.flags.contains("command"), note: a.options["note"], title: a.options["title"], when: a.options["when"], actor: a.actor)
             return Reply(["name": n, "file": f.path], "Wrote \(f.path)" + (a.flags.contains("command") ? "; run it with `\(Brand.cli) ext run \(n)`." : "; open pages pick it up on their next load."))
         case "ext remove":
             guard let n = a[0] else { throw CoreError("ext remove NAME") }
             return remove(n) ? Reply(["removed": n], "Removed \(n).") : Reply(["removed": NSNull()], "No extension \(n).")
+        case "ext on", "ext off":
+            guard let n = a[0], let e = named(n) else { throw CoreError("no extension \(a[0] ?? "named"); `\(Brand.cli) ext` lists them") }
+            try turn(e, on: name == "ext on")
+            return Reply(["name": n, "on": name == "ext on"], "\(n) is \(name == "ext on" ? "on" : "off"); open pages follow on their next load.")
         default:
             throw CoreError("unknown command \(name)")
         }

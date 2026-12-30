@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import Extras
 #if BOLT_ONS
 import BoltOns
 #endif
@@ -116,6 +117,8 @@ BoltOns.install()
 LoginStore.useKeychain()
 
 MainActor.assumeIsolated {
+    Extras.install()
+    PageReports.changed = { Browser.shared.pages.notify(["extensions"]) }
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate

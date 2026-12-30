@@ -122,6 +122,7 @@ public enum Catalogue {
 
         // Data (works with the app closed).
         data("history", "history [WORDS] [--limit N] [--since DAYS] [--mine] [--text]", "Visits, newest first (--mine leaves out Claude's). --text: pages the user read whose text has all the words, with the passage (kept when history.text is on)."),
+        data("actions", "actions [WORDS] [--since HOURS] [--limit N]", "What Claude did in the browser, newest first: each command, the page, the session and any error. A page only read is there once. The user sees the same under History > Show What Claude Did."),
         data("history forget", "history forget [URL] [--host H] [--since HOURS] [--older-than DAYS] [--all] [--apply]", "Delete visits by page, site (--host, with its subdomains), age or all (previews unless --apply); pages left with no visit or bookmark go too, and bookmarks, site settings and notes stay.", writes: true),
         data("history import", "history import chrome [--apply]", "Import Chrome's history (previews unless --apply).", writes: true),
         data("suggest", "suggest TEXT", "What the address bar would suggest for TEXT."),
@@ -145,8 +146,13 @@ public enum Catalogue {
         data("carry export", "carry export FILE", "Write bookmarks, blocking rules, and choices about sites and searching to a file for another Toque (the iPhone's). No history, cookies or logins."),
         data("carry import", "carry import FILE [--apply]", "Bring in what such a file has and this Toque hasn't (previews unless --apply); nothing already here changes.", writes: true),
         data("bookmarks import", "bookmarks import chrome [--apply]", "Import Chrome's bookmarks (previews unless --apply).", writes: true),
-        data("site", "site HOST [KEY [VALUE|unset]]", "Per-site settings, for the site and its subdomains: zoom, dark (and its brightness, contrast, sepia), block, popups, camera, microphone, location, autoplay, javascript, images, version, useragent, style, window, privacy, fingerprinting, gpc, safari, ghost. `site keys` lists them with their values.", writes: true),
+        data("site", "site HOST [KEY [VALUE|unset]]", "Per-site settings, for the site and its subdomains: zoom, dark (and its brightness, contrast, sepia), block, popups, camera, microphone, location, autoplay, javascript, images, version, useragent, style, window, privacy, fingerprinting, mousemoves, gpc, safari, ghost. `site keys` lists them with their values.", writes: true),
         data("sites", "sites", "Sites with their own settings."),
+        live("sync", "sync", "Whether bookmarks, history, tabs and choices are kept the same through iCloud, and with which devices. `settings set sync.icloud on` turns it on."),
+        live("sync now", "sync now", "Send and fetch now, and say how it went."),
+        live("sync tabs", "sync tabs [DEVICE]", "The tabs open on your other devices."),
+        live("sync erase", "sync erase [--apply]", "Delete what Toque keeps in iCloud and turn syncing off on every device (previews unless --apply). What is on the devices stays there."),
+        live("send", "send [URL] [--to DEVICE]", "Send a page (the target tab's, without URL) to your phone or another Mac, where it opens in a new tab. Needs syncing; --to can be left out when there is only one other device."),
         data("changes", "changes [SITE | --bookmark ID] [--limit N]", "Who changed what in the browser's records (site settings, notes, adapters, bookmarks), newest first."),
         data("backup", "backup", "A consistent copy of the browser's database in backups/, then older scheduled copies thinned (App Kit DATA rule 4; the app makes one a day by itself).", writes: true),
         data("doctor", "doctor [--check]", "Check the browser's database: SQLite's quick check, and that each bookmark's search vector matches its digest (stale or orphaned vectors are rebuilt or dropped; --check only reports and fails on them).", writes: true),
@@ -165,13 +171,18 @@ public enum Catalogue {
         data("rules", "rules", "The user's own blocking rules (uBlock syntax), numbered."),
         data("rules add", "rules add RULE [--note WHY]", "Add a blocking rule; the app recompiles.", writes: true),
         data("rules remove", "rules remove N", "Remove rule N.", writes: true),
+        data("paywalls add", "paywalls add SITE [--hide SELECTOR] [--note WHY]", "Add a news site to the user's rules: forget its count of articles read, or hide the box over the page. (Many sites at once: a site list, `lists add`.)", writes: true),
         data("clean", "clean URL [--from PAGE]", "What Toque would load for URL: tracking parameters removed, redirect links skipped (from the lists)."),
         data("lists", "lists", "Filter lists: which, how many rules, when updated."),
         data("ext", "ext [NAME]", "Extensions: page scripts and commands in the extensions folder (NAME shows one)."),
-        data("ext add", "ext add NAME (CODE | --file PATH) [--match HOSTS] [--world page|isolated] [--run-at start|end] [--frames all] [--when KEY=V|V] [--command] [--note WHY]",
-             "Add or replace an extension: a script for pages on HOSTS (with --when, only where a site switch has one of those values, e.g. safari=full|plain), or with --command one to run with `ext run` (no rebuild).", writes: true),
+        data("ext add", "ext add NAME (CODE | --file PATH) [--match HOSTS] [--world page|isolated] [--run-at start|end] [--frames all] [--when KEY=V|V] [--command] [--title NAME] [--note WHY]",
+             "Add or replace an extension: a script for pages on HOSTS (with --when, only where a site switch has one of those values, e.g. safari=full|plain), or with --command one to run with `ext run` (no rebuild). --title: what Settings calls it.", writes: true),
         data("ext remove", "ext remove NAME", "Remove an extension.", writes: true),
+        data("ext on", "ext on NAME", "Turn an extension on again.", writes: true),
+        data("ext off", "ext off NAME", "Turn an extension off and keep it. (A service the user connected, listed with these in Settings, is the user's to switch.)", writes: true),
         data("lists for", "lists for URL [--code]", "What the lists do on a page beyond blocking requests: boxes hidden there, styles, smart hiding and page scripts (--code: the script as it runs)."),
+        data("lists add", "lists add FILE.txt [--check]", "Add a site list (docs/SITE-LISTS.md), or replace the one of the same file name: what to block, hide or forget on the sites it names. A file with any line Toque doesn't know is refused, with the lines. --check only reads it.", writes: true),
+        data("lists remove", "lists remove NAME", "Take off a site list.", writes: true),
         data("lists update", "lists update", "Download and convert the filter lists now (the app recompiles).", writes: true),
         data("lists convert", "lists convert [--skipped]", "Convert the lists already downloaded again, fetching nothing. --skipped prints the rules Toque can't use, with why.", writes: true),
         data("batch", "batch [--file PATH] [--keep-going]", "Run several commands in one call, one a line (from --file or standard input; `#` starts a comment), stopping at the first that fails unless --keep-going; --json gives a list of results, --tab applies to each."),
@@ -221,12 +232,16 @@ public enum SiteSettings {
         ("dark.contrast", [], "Dark pages contrast here (50–150)."),
         ("dark.sepia", [], "Dark pages sepia here (0–100)."),
         ("block", ["on", "off"], "Ad blocking here."),
+        ("paywalls", ["on", "off"], "Whether paywalls are blocked here (unset: the blocking.paywalls setting). On, with the setting off, blocks them on this site alone. The lists are converted again, a few seconds; then reload the page."),
         ("agentfiles", ["allow", "block"], "Files the site writes for AI agents (llms.txt, agents.txt) in Claude's tabs (unset: the agents.ignoreFiles setting)."),
         ("text", ["keep", "never"], "Whether the text of pages read here is kept for searching history (unset: the history.text setting)."),
         ("popups", ["allow", "block"], "Pop-ups that open without a click."),
         ("camera", ["allow", "deny", "ask"], "Camera access (asked the first time if unset or ask)."),
         ("microphone", ["allow", "deny", "ask"], "Microphone access (asked the first time if unset or ask)."),
         ("location", ["allow", "deny", "ask"], "Location access (asked the first time if unset or ask)."),
+        ("http", ["ask", "allow"], "Whether pages here open without encryption (plain http) unasked. Unset or ask: WebKit's warning comes first; Continue there sets allow. This Mac and the local network are never asked about."),
+        ("apps", ["*"], "Kinds of address pages here hand to another app without asking, separated by spaces (mailto zoommtg). Unset: Toque asks each time."),
+        ("downloads", ["allow", "deny", "ask"], "Downloads a page here starts without a click (asked the first time if unset or ask). One the user clicked for always starts."),
         ("autoplay", ["allow", "no-sound", "click"], "Video and sound here: play by themselves, play only silently, or wait for a click (unset: the autoplay setting)."),
         ("javascript", ["on", "off"], "The page's own scripts here (off: they do not run; Toque's own still do). From the next page load."),
         ("images", ["on", "off"], "Pictures here (off: not loaded). From the next page load."),
@@ -236,13 +251,14 @@ public enum SiteSettings {
         ("window", ["real", "plain"], "Where the page is told the window is (outerWidth, screenX…): plain (unset) gives the page's own size plus a toolbar at the screen's corner, real the true place, for sites whose checks need it."),
         ("privacy", ["safari", "private-safari"], "What pages here can read about this Mac (unset: the privacy.level setting; private windows private-safari): safari, as ordinary Safari, for a site that breaks under the protections, or private-safari, as Safari's Private Browsing. From the next page load."),
         ("fingerprinting", ["on", "off"], "WebKit's fingerprinting protection here unless the site is private-safari (noise in canvas, audio and WebGL readback, the window's size as the screen; unset: on, unless the privacy.level setting is safari). Off for a site that breaks under it. From the next page load."),
+        ("mousemoves", ["allow", "block"], "Whether pages here are told when the mouse moves with no button held (unset: allowed, unless the privacy.blockMouseMoves setting is on). From the next page load."),
         ("gpc", ["on", "off"], "Global Privacy Control here (Sec-GPC and navigator.globalPrivacyControl; unset: the privacy.globalPrivacyControl setting, off as in Safari). From the next page load."),
-        ("safari", ["full", "plain", "off"], "How much of Safari's own extras (window.safari, ApplePaySession) an optional extension gives pages here: full (unset), plain (a simpler version, for a site that has trouble with the full one) or off. Extensions choose with `@when safari=…`. From the next page load."),
+        ("safari", ["full", "plain", "off"], "How much of Safari's own extras (window.safari, ApplePaySession) pages here get: full, plain (a simpler version, for a site that has trouble with the full one) or off, which also says Toque's name in the user agent (unset: the privacy.looksLike setting, full for safari and off for toque). From the next page load."),
         ("ghost", ["never", "act", "always"], "Whether Claude's hidden windows of this site go on screen, invisible (a ghost), so the page draws: never (unset: Claude's windows stay hidden even while it clicks and types), act (a ghost for each click, key or script, hidden again after 30 seconds idle), always (a ghost while open, for sites that stall when hidden)."),
     ]
 
-    /// What an unset key means where an extension's `@when` asks (hopper#2108).
-    public static let defaults: [String: String] = ["safari": "full"]
+    /// What an unset key means, where an extension's `@when` asks (hopper#2108) and for the core's own use.
+    public static func fallback(_ key: String) -> String? { key == "safari" ? (Settings.string("privacy.looksLike") == "toque" ? "off" : "full") : nil }
 
     /// Allowed values of the numeric settings.
     public static let ranges: [String: ClosedRange<Double>] = [

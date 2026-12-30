@@ -110,6 +110,13 @@ extension Live {
     const groupOf = (e) => { const k = kindOf(e); return k === 'link' ? 'links' : FIELDS.has(k) ? 'fields' : 'buttons'; };
     // With --only, the outline keeps its headings and dialogs but not section, question or alert lines.
     const say = (line) => { if (!groups) out.push(line); };
+    // What a button or link shows, when the name it gives to those who don't see it says something else: a page can
+    // tell Claude "Continue" where the user reads "Delete everything" (test/hostile).
+    function shows(e, name) {
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) || e.isContentEditable) return '';
+      const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), text = clip(e.innerText, 60), a = plain(text.replace('…', '')), b = plain(name.replace('…', ''));
+      return a.length > 2 && !b.includes(a) && !a.includes(b) ? ' (shows "' + text + '")' : '';
+    }
     function emitControl(e, root, indent) {
       if (groups && !groups.includes(groupOf(e))) return;
       if (count >= 600) { more++; return; }
@@ -119,7 +126,7 @@ extension Live {
       els[num - 1] = e;
       const r = e.getBoundingClientRect();
       const off = r.bottom < 0 || r.top > innerHeight ? ' (offscreen)' : '';
-      out.push(indent + '[' + num + '] ' + kindOf(e) + ' "' + nameOf(e, root) + '"' + (stateOf(e, root) ? ' ' + stateOf(e, root) : '') + off);
+      out.push(indent + '[' + num + '] ' + kindOf(e) + ' "' + nameOf(e, root) + '"' + shows(e, nameOf(e, root)) + (stateOf(e, root) ? ' ' + stateOf(e, root) : '') + off);
     }
     function visit(node, root, indent) {
       for (const e of node.children) {

@@ -11,10 +11,24 @@
 <body><svg id="logo" viewBox="0 0 309 70" width="309" height="70" fill="white"><path d="M0 0h300v60H0z"/></svg><p id="note">a note</p>
 <script>
   // ?night: dark by itself. ?wrap: only the box around it all is. ?hero: a light page with a dark top.
-  // ?boxes: a dark page of light boxes. Nothing: light.
+  // ?boxes: a dark page of light boxes. ?picture: words and a button on a light picture, and words below it.
+  // ?logos: pictures on a clear ground: a dark logo, the same on a light picture's ground, one with light parts, a dark one without a clear ground, a drawing with some blue. Nothing: light.
   const k = location.search.slice(1), box = (c) => { const d = document.createElement('div'); d.className = c; d.textContent = 'words'; document.body.append(d); return d; };
   if (k === 'night') document.documentElement.className = 'night';
   if (k === 'wrap') { const d = box('all'); d.style.background = '#131313'; d.append(logo); }
   if (k === 'hero') box('hero').prepend(logo);
+  if (k === 'picture') {
+    const d = box('shot');
+    d.innerHTML = '<img style="position: absolute; left: 0; top: 0; width: 100%; height: 300px" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22600%22 height=%22300%22%3E%3Crect width=%22600%22 height=%22300%22 fill=%22%23f5f5f7%22/%3E%3C/svg%3E"><p id="over" style="position: relative">over</p><button id="push" style="position: relative; background: #0071e3; color: #111">push</button>';
+    d.style.cssText = 'position: relative; height: 300px; color: rgb(29, 29, 31)';
+    const p = box('below'); p.id = 'below'; p.style.color = 'rgb(29, 29, 31)';
+  }
+  if (k === 'logos') {
+    const pic = (id, inside, style = '') => { const d = document.createElement('div'); d.style.cssText = style; d.innerHTML = `<img id="${id}" style="background: #fff" width="200" height="80" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">${inside}</svg>`)}">`; document.body.append(d); };
+    const ink = '<path fill="#1a1214" d="M20 10h60v60H20zM110 10h70v60h-70z"/>';
+    pic('inked', ink); pic('onpicture', ink, 'background: linear-gradient(#eee, #fff)');
+    pic('mixed', ink + '<path fill="#fff" d="M30 20h40v40H30z"/>'); pic('solid', '<path fill="#1a1214" d="M0 0h200v80H0z"/>');
+    pic('blue', ink + '<path fill="#1a5fd0" d="M30 20h40v40H30z"/>');
+  }
   if (k === 'boxes') { document.documentElement.className = 'night'; box('box'); }
 </script>

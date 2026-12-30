@@ -499,7 +499,7 @@ function signInControlAfter(field) {
 }
 """#
 
-let fillJS = #"""
+let putJS = #"""
 function put(e, v) {
   e.focus();
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -507,6 +507,9 @@ function put(e, v) {
   e.dispatchEvent(new Event('input', { bubbles: true }));
   e.dispatchEvent(new Event('change', { bubbles: true }));
 }
+
+"""#
+let fillJS = putJS + #"""
 const f = findLogin();
 const done = [];
 if (f.username && user) { put(f.username, user); done.push('username'); }

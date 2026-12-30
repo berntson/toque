@@ -7,8 +7,8 @@ import Foundation
 
 public enum Carry {
     /// A site's settings that mean the same on both; zoom, the version asked for and permissions don't.
-    static let siteKeys: Set<String> = ["dark", "dark.brightness", "dark.contrast", "dark.sepia", "block", "popups", "autoplay",
-                                        "javascript", "images", "privacy", "fingerprinting", "gpc"]
+    static let siteKeys: Set<String> = ["dark", "dark.brightness", "dark.contrast", "dark.sepia", "block", "paywalls", "popups", "autoplay",
+                                        "javascript", "images", "privacy", "fingerprinting", "mousemoves", "gpc"]
     static let settingKeys = ["start.name", "search.engine", "search.suggestions", "search.keywords", "dark.mode", "dark.brightness", "dark.contrast",
                               "dark.sepia", "blocking.cosmetic", "blocking.annoyances", "blocking.paywalls", "links.stripTracking",
                               "links.skipRedirects", "links.preferHTTPS", "bookmarks.summarize", "privacy.globalPrivacyControl"]

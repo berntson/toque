@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import CloudSync
 import JavaScriptCore
 import WebKit
 
@@ -57,7 +58,7 @@ enum Drive {
         if state[t.id]?.consoleOn == true {
             ucc.addUserScript(WKUserScript(source: consoleJS, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         }
-        for e in extensions where !e.command && e.runs({ b.content.siteValue(pageHost, $0) }) {
+        for e in extensions where !e.command && !e.off && e.runs({ b.content.siteValue(pageHost, $0) }) {
             ucc.addUserScript(WKUserScript(source: extensionSource(e), injectionTime: e.runAt == "start" ? .atDocumentStart : .atDocumentEnd,
                                            forMainFrameOnly: e.frames != "all", in: e.world == "page" ? .page : extWorld))
         }
@@ -88,10 +89,15 @@ enum Drive {
     /// until it is answered, so the call fails at once when one is waiting or appears meanwhile.
     static func call(_ t: Tab, _ body: String, _ args: [String: Any] = [:], frame: WKFrameInfo? = nil,
                      world: WKContentWorld = .defaultClient) async throws -> Any? {
+        if ControlServer.fromAgent, AgentStop.on { throw AgentStop.error }
         if let d = t.dialog { throw dialogWaiting(d) }
-        if t.unanswered {
-            guard await answers(t, frame, world, within: 3) else { throw silent }
-            t.unanswered = false
+        // A frame may run in a process of its own (Site Isolation). One that is stuck there says nothing about the
+        // page around it, so it is given up on sooner, and only calls to that process fail.
+        let process = processID(t, frame), apart = process != processID(t, nil)
+        if let asked = t.unanswered[process] {
+            if apart, asked.timeIntervalSinceNow > -10 { throw silentFrame }
+            guard await answers(t, frame, world, within: apart ? 1 : 3) else { t.unanswered[process] = Date(); throw apart ? silentFrame : silent }
+            t.unanswered[process] = nil
         }
         return try await withCheckedThrowingContinuation { c in
             var done = false
@@ -101,11 +107,11 @@ enum Drive {
             // command would wait for it until `toque` gave up (hopper#2169, hopper#1239).
             Task { @MainActor in
                 while true {
-                    for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(500)); if done { return } }
-                    if t.dialog == nil, !(await answers(t, frame, world, within: 20)), !done, t.dialog == nil {
-                        t.unanswered = true
+                    for _ in 0..<(apart ? 6 : 20) { try? await Task.sleep(for: .milliseconds(500)); if done { return } }
+                    if t.dialog == nil, !(await answers(t, frame, world, within: apart ? 4 : 20)), !done, t.dialog == nil {
+                        t.unanswered[process] = Date()
                         t.dialogWatchers[id] = nil
-                        finish(.failure(silent))
+                        finish(.failure(apart ? silentFrame : silent))
                         return
                     }
                 }
@@ -126,6 +132,14 @@ enum Drive {
     }
 
     static let silent = CoreError("the page is not answering (busy or stuck). `\(Brand.cli) reload` or `\(Brand.cli) close` it; other tabs still work")
+
+    static let silentFrame = CoreError("a frame in the page is not answering (busy or stuck), so its frames can't be read; the page itself still works")
+
+    /// The process a frame (nil: the main frame) runs in; 0 where WebKit doesn't say.
+    static func processID(_ t: Tab, _ frame: WKFrameInfo?) -> Int32 {
+        let o: NSObject = frame ?? t.webView, key = frame == nil ? "_webProcessIdentifier" : "_processIdentifier"
+        return o.responds(to: NSSelectorFromString(key)) ? (o.value(forKey: key) as? NSNumber)?.int32Value ?? 0 : 0
+    }
 
     /// Whether the page (or frame) runs a script at all within `seconds`. An error is an answer too.
     static func answers(_ t: Tab, _ frame: WKFrameInfo?, _ world: WKContentWorld, within seconds: Double) async -> Bool {
@@ -169,7 +183,8 @@ enum Drive {
 
     /// Every frame in the tab, numbered in tree order (0 is the main frame), from WebKit's frame
     /// tree. The numbers stay the same across reloads of the same page; a frame added or removed
-    /// later moves the ones after it.
+    /// later moves the ones after it. WebKit asks every process in the page, so while a frame is stuck in one of its
+    /// own there is no list (`framesStuck`); commands go on with the main frame after a short wait.
     static func frames(_ t: Tab) async throws -> [Frame] {
         let sel = NSSelectorFromString("_frames:")
         guard t.webView.responds(to: sel) else { throw CoreError("this WebKit has no frame tree (_frames:); frames are not available") }
@@ -179,9 +194,16 @@ enum Drive {
             var done = false
             let finish: (AnyObject?) -> Void = { n in if !done { done = true; c.resume(returning: n) } }
             fn(t.webView, sel) { node in finish(node) }
-            Task { @MainActor in try? await Task.sleep(for: .seconds(10)); finish(nil) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(framesStuck(t) ? 0.5 : 5))
+                // The main frame's own process may be the busy one: give it the time it always had.
+                if !done, !framesStuck(t), !(await answers(t, nil, .defaultClient, within: 5)) { return finish(nil) }
+                if !done { t.framesStuckAt = Date() }
+                finish(nil)
+            }
         }
         guard let root else { return [] }
+        t.framesStuckAt = nil
         var out: [Frame] = []
         func walk(_ node: AnyObject, parent: Int?, index: Int, depth: Int) {
             guard let info = node.value(forKey: "info") as? WKFrameInfo else { return }
@@ -193,10 +215,14 @@ enum Drive {
         return out
     }
 
+    /// Whether the page's frames could not be listed in the last ten seconds, because one of them is stuck.
+    static func framesStuck(_ t: Tab) -> Bool { t.framesStuckAt.map { $0.timeIntervalSinceNow > -10 } ?? false }
+
     /// `--frame N` (or a piece of its address): that frame, else nil for the main frame.
     static func frame(_ t: Tab, _ a: Args) async throws -> Frame? {
         guard let raw = a.options["frame"] else { return nil }
         let all = try await frames(t)
+        if all.isEmpty, raw != "0", framesStuck(t) { throw silentFrame }
         if let n = Int(raw) {
             guard let f = all.first(where: { $0.number == n }) else { throw CoreError("no frame \(n); `\(Brand.cli) frames` lists them") }
             return n == 0 ? nil : f
@@ -567,7 +593,9 @@ enum Drive {
         case "frames":
             let t = try b.target(a, .read)
             let all = try await frames(t)
-            return Reply(all.map { ["frame": $0.number, "parent": $0.parent as Any? ?? NSNull(), "url": $0.url, "origin": $0.info.securityOrigin.host, "main": $0.parent == nil] },
+            if all.isEmpty { throw framesStuck(t) ? silentFrame : silent }
+            return Reply(all.map { ["frame": $0.number, "parent": $0.parent as Any? ?? NSNull(), "url": $0.url, "origin": $0.info.securityOrigin.host, "main": $0.parent == nil,
+                                    "process": Int(processID(t, $0.parent == nil ? nil : $0.info))] },
                          all.map { String(repeating: "  ", count: $0.depth) + "\($0.number)  \($0.url.isEmpty ? "(empty)" : $0.url)" }.joined(separator: "\n"))
 
         case "console":
@@ -772,11 +800,35 @@ enum Drive {
             return Reply(extensions.map(\.dictionary), "\(extensions.count) extension(s); open pages pick them up on their next load.")
         case "ext run":
             guard let name = a[0], let e = Extensions.named(name) else { throw CoreError("ext run NAME [ARGS…]; `\(Brand.cli) ext` lists them") }
+            if e.off { throw CoreError("\(name) is off; `\(Brand.cli) ext on \(name)` turns it on") }
             let t = try await b.actTarget(a)
             if await t.passwordIsFilled() { throw CoreError("a password is filled in on this page; scripts are off until it moves on") }
             let f = try await frame(t, a)
             let r = try await call(t, e.body, ["args": Array(a.positional.dropFirst())], frame: f?.info, world: e.world == "page" ? .page : extWorld)
             return Reply(r ?? NSNull(), Live.describe(r))
+
+        case "sync", "sync tabs":
+            let s = Syncer.shared, all = s.devices.filter { d in cmd == "sync" || a[0].map { d.name.localizedCaseInsensitiveContains($0) } ?? true }
+            let json: [String: Any] = ["status": s.status, "on": Settings.bool("sync.icloud"), "available": Sync.isAvailable,
+                                       "devices": all.map { d in ["id": d.id, "name": d.name, "kind": d.kind, "at": d.at, "tabs": d.tabs.map { ["url": $0.url, "title": $0.title] }] as [String: Any] }]
+            let lines = all.flatMap { d in ["\(d.name)  \(d.tabs.count) tab\(d.tabs.count == 1 ? "" : "s")"] + (cmd == "sync" ? [] : d.tabs.map { "  \($0.title)  \($0.url)" }) }
+            return Reply(json, ((cmd == "sync" ? [s.status] : []) + (lines.isEmpty ? ["No other devices."] : lines)).joined(separator: "\n"))
+        case "sync now":
+            let s = try await Syncer.shared.now()
+            return Reply(["status": s], s)
+        case "sync erase":
+            guard a.flags.contains("apply") else { return Reply(["erased": false], "Would delete what Toque keeps in iCloud and turn syncing off on every device; bookmarks and history stay on each. Add --apply.") }
+            try await Syncer.shared.erase()
+            return Reply(["erased": true], "Deleted from iCloud, and syncing is off.")
+        case "send":
+            var url = a[0] ?? "", title = ""
+            if url.isEmpty {
+                let t = try b.target(a, .read)
+                guard !t.isPrivate else { throw CoreError("a private page stays on this Mac; name its address to send it all the same") }
+                url = t.webView.url?.absoluteString ?? ""; title = t.webView.title ?? ""
+            } else if !url.contains("://") { url = "https://" + url }
+            let to = try b.send(url, title: title, to: a.options["to"])
+            return Reply(["url": url, "to": to], "Sent to \(to).")
 
         case "relaunch":
             try Relaunch.refuseIfDialogs("relaunch")
@@ -848,6 +900,7 @@ enum Drive {
         var quietSince: Date?
         var lastCount = -1
         while Date() < deadline {
+            if ControlServer.fromAgent, AgentStop.on { throw AgentStop.error }
             if let u = a.options["url"], !(t.webView.url?.absoluteString.localizedCaseInsensitiveContains(u) ?? false) {
                 try? await Task.sleep(for: .milliseconds(100)); continue
             }

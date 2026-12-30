@@ -18,6 +18,10 @@ let safariUserAgentSuffix: String = {
 let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
     + safariUserAgentSuffix.replacingOccurrences(of: " Safari/605.1.15", with: " Mobile/15E148 Safari/604.1")
 
+/// Under its own name, for a site or a user who wants that (`safari off`, `privacy.looksLike`): Safari's, which sites read the
+/// engine from, with Toque's after it, as other browsers made with WebKit do.
+@MainActor let ownUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) " + safariUserAgentSuffix + " \(Brand.name)/\(Updates.current)"
+
 @MainActor
 final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDelegate, WKUIDelegate {
     private(set) var id = 0
@@ -66,8 +70,11 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// Claude opened it for the user (`--for user`), and has not picked it again with `toque tab ID`:
     /// Claude's next `open` leaves it alone (hopper#2427).
     var handedOver = false
-    /// The page stopped answering scripts (`Drive.call`), so the next command asks it briefly first.
-    var unanswered = false
+    /// Processes of this page that stopped answering scripts and when they were last asked (`Drive.call`), so the next
+    /// command asks briefly first. One process, unless WebKit gives each site in the page its own.
+    var unanswered: [Int32: Date] = [:]
+    /// When the page's frames could last not be listed (`Drive.frames`).
+    var framesStuckAt: Date?
     var pageState = PageState()
     var session: String?
     /// Where this tab's downloads go instead of the downloads folder (`toque new URL --downloads
@@ -114,7 +121,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     }
     private var filled: (host: String, user: String, pass: String, at: Date)?
     /// A pop-up whose first page has not arrived: closed if it turns out to be a download.
-    private var emptyPopup = false
+    var emptyPopup = false
     /// The cleaned address this load was sent to, until a page arrives: a server that puts the
     /// tracking parameter back each time would otherwise go round for ever.
     private var cleanedTo: URL?
@@ -132,9 +139,20 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     var codeWait = 0
     /// The last real mouse or key event in the page (not `toque click` or `toque key`).
     var lastRealInput = Date.distantPast
+    /// The last click or key of Claude's.
+    var lastMadeInput = Date.distantPast
+    /// When the page that shows arrived, and its host: `host` changes as soon as another is asked for.
+    var pageCame = Date.distantPast, pageHost = ""
+    /// The question about a page that downloads by itself, and what waits on it (AskToSave.swift).
+    var fileQuestion: (site: String, name: String?)?, fileAnswers: [@MainActor (Bool) -> Void] = []
+    var askingToSave = false, refusedFiles = false
+    /// Whether a click began the load on its way: its server may take any time to answer with a file.
+    var loadClicked = false
+    /// The login a sign-in page came up with: its password goes in at the user's first click or key (Passwords.swift).
+    var firstTouch: (host: String, user: String)?
     /// Requests blocked on this page (counted by WebKit's content rules).
     var blocked: [String] = []
-    private var host = ""
+    var host = ""
     private var observers: [NSKeyValueObservation] = []
 
     var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
@@ -276,6 +294,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         Privacy.hideUserFonts(c)
         c.preferences.isElementFullscreenEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
+        Self.features(Self.wanted, on: c.preferences)
         // WebKit fixes the autoplay rule when a web view is made, so a change applies to new tabs.
         switch Settings.string("autoplay") {
         case "allow": c.mediaTypesRequiringUserActionForPlayback = []
@@ -285,6 +304,27 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         c.setURLSchemeHandler(Browser.shared.pages, forURLScheme: "browser")
         allowPictureInPicture(c)
         return c
+    }
+
+    /// WebKit features this copy of the app turns on, read once: pages with and without Site Isolation should not mix.
+    /// `privacy.separateSites`, or in a scratch instance whatever `TOQUE_TEST_FEATURES` names (`None` for none).
+    /// A name after `-` is turned off.
+    private static let wanted: [String] = {
+        if Paths.isScratch, let f = ProcessInfo.processInfo.environment["\(Brand.env)_TEST_FEATURES"] { return f.split(separator: ",").map(String.init) }
+        // Animations the old way with it: in the new one a frame's animation can reach the app before its timeline has,
+        // and WebKit then ends the app (RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues, seen in 626.1).
+        return Settings.bool("privacy.separateSites") ? ["SiteIsolationEnabled", "-ThreadedTimeBasedAnimationsEnabled", "-ThreadedScrollDrivenAnimationsEnabled"] : []
+    }()
+
+    private static func features(_ keys: [String], on p: WKPreferences) {
+        guard !keys.isEmpty else { return }
+        let all = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
+        guard WKPreferences.responds(to: all), p.responds(to: set), let list = WKPreferences.perform(all)?.takeUnretainedValue() as? [NSObject] else { return }
+        typealias Fn = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
+        for f in list {
+            let key = f.value(forKey: "key") as? String ?? "", on = keys.contains(key)
+            if on || keys.contains("-" + key) { unsafeBitCast(p.method(for: set), to: Fn.self)(p, set, on, f) }
+        }
     }
 
     // MARK: Ghost (experimental)
@@ -393,7 +433,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     func windowDidChangeOcclusionState(_ notification: Notification) {
         guard window.occlusionState.contains(.visible) else { return }
         for w in window.tabbedWindows ?? [window] { browser.tab(for: w)?.updateSound() }
-        showDialog()
+        showDialogSoon()
     }
 
     // MARK: Navigation
@@ -446,6 +486,34 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
 
     /// An agent file this tab was kept from opening, until a command has said so.
     var stoppedAgentFile: String?
+    /// Another app this hidden tab's page wanted to open, until a command has said so.
+    var stoppedApp: (name: String, scheme: String, site: String)?
+    /// The question about another app shows, and the kinds of address refused since the page came (OtherApps.swift).
+    var askingApp = false, refusedApps: Set<String> = []
+    /// The page WebKit may be asking about, because its site has only http.
+    private(set) var asksHTTP: URL?
+    /// The warning did show since that page was asked for: without it (a form sent to http) nobody said yes.
+    private var askedHTTP = false
+    /// The site of the last such warning, until WebKit has said what stopped its https page.
+    private var heldHTTP: String?
+
+    /// WebKit's warning came up over the page.
+    func warningCame() {
+        if let h = asksHTTP?.host()?.lowercased() { askedHTTP = true; heldHTTP = h }
+        refreshChrome()
+    }
+
+    private func heldFailed(_ h: String) {
+        guard warningView == nil, !webView.isLoading else { return }   // an earlier warning's
+        heldHTTP = nil
+        guard askedHTTP, asksHTTP?.host()?.lowercased() == h else { return }
+        // Go Back: the page before is still here, if there was one.
+        asksHTTP = nil
+        leaving = false
+        awaited = nil
+        requested = nil
+        if webView.url == nil { load(browser.startURL) } else { stayedHere(); refreshChrome() }
+    }
 
     /// Whether this tab may not open `url`, a file for AI agents: Claude's tab, while Claude is the
     /// one using it. The user clicking in a shown tab of Claude's goes where they like.
@@ -480,7 +548,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     var isStartPage: Bool { webView.url?.absoluteString.hasPrefix("browser://start") ?? true }
 
     func refreshChrome() {
-        address.full = isStartPage ? "" : (webView.url?.absoluteString ?? "")
+        address.full = warnsOfHTTP?.absoluteString ?? (isStartPage ? "" : webView.url?.absoluteString ?? "")
         address.display = addressDisplay
         (items[Tab.backID]?.view as? NSButton)?.isEnabled = webView.canGoBack
         items[Tab.backID]?.isEnabled = webView.canGoBack
@@ -570,7 +638,14 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
             if action.targetFrame?.isMainFrame != false { awaited = nil }
             decisionHandler(.cancel, preferences)
         }
-        if action.shouldPerformDownload { decisionHandler(.download, preferences); return }
+        if action.shouldPerformDownload {
+            let from = (action.sourceFrame as WKFrameInfo?)?.securityOrigin.host.lowercased() ?? ""
+            maySave(nil, site: from.isEmpty ? pageHost : from, opened: false) { ok in
+                decisionHandler(ok ? .download : .cancel, preferences)
+                if !ok { self.stayedHere() }
+            }
+            return
+        }
         guard let url = action.request.url else { decisionHandler(.allow, preferences); return }
         // A password Toque filled is never part of an address (hopper#2213). The fill script already
         // holds back a sign-in form that would be sent as a GET; this is the second line, for any
@@ -590,15 +665,11 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         }
         // Another app's address is never this tab's page, so it goes before anything that readies
         // the tab for one: blocking and the site's settings stay as they are.
-        if let scheme = url.scheme, !["http", "https", "about", "browser", "file", "data", "blob"].contains(scheme) {
-            // mailto:, zoommtg:, … An embedded frame (an advert) needs a click for it, and from a
-            // hidden tab of Claude's the other app opens behind.
-            if action.targetFrame?.isMainFrame != false || action.navigationType == .linkActivated {
-                let how = NSWorkspace.OpenConfiguration()
-                how.activates = !hiddenClaude
-                NSWorkspace.shared.open(url, configuration: how)
-            }
+        if let scheme = url.scheme?.lowercased(), !["http", "https", "about", "browser", "file", "data", "blob"].contains(scheme) {
+            let asked = awaited != nil && requested == url.absoluteString
+            if asked { requested = nil }
             cancel()
+            offerApp(url, scheme: scheme, for: action, asked: asked)
             return
         }
         // A tab one of Claude's clicks opens is Claude's, and never comes forward.
@@ -620,9 +691,20 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
             cancel()
             return
         }
-        // Prefer https, falling back to http.
+        // Prefer https. A site that has only http opens once the user says so on WebKit's own warning, which
+        // asks at every page: the answer is kept as the site's `http` setting when the page arrives (hopper#2575).
+        // Nobody sees a hidden tab of Claude's, so there it falls back, and the command's reply says so.
         if #available(macOS 15.2, *) {
-            preferences.preferredHTTPSNavigationPolicy = Settings.bool("links.preferHTTPS") ? .automaticFallbackToHTTP : .keepAsRequested
+            let h = url.host()?.lowercased() ?? "", main = action.targetFrame?.isMainFrame != false
+            // Allowed: as asked for. WebKit's own try at https first can end in a timeout or a loop there.
+            let allowed = main && browser.content.siteValue(h, "http", in: self) == "allow"
+            let ask = main && !h.isEmpty && !hiddenClaude && !PlainHTTP.isLocal(h) && !allowed
+            preferences.preferredHTTPSNavigationPolicy = allowed || !Settings.bool("links.preferHTTPS") ? .keepAsRequested : ask ? .userMediatedFallbackToHTTP : .automaticFallbackToHTTP
+            // Asked more than once for one page: for the http address, the https one WebKit tries first, and http again after Continue.
+            if main {
+                if asksHTTP?.host() != url.host() { askedHTTP = false }
+                if !ask || !Settings.bool("links.preferHTTPS") { asksHTTP = nil } else if url.scheme == "http" || asksHTTP?.host() != url.host() { asksHTTP = url }
+            }
         }
         // The site's own switches for the page about to load (hopper#475, hopper#470); a frame
         // follows the page it is in.
@@ -669,7 +751,8 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         let c = browser.content
         p.allowsContentJavaScript = c.siteValue(h, "javascript") != "off"
         // Never for a frame: WebKit throws, which ends the app; a frame has its page's user agent anyway.
-        if !frame, let ua = c.siteValue(h, "useragent") ?? (c.siteValue(h, "version") == "mobile" ? mobileUserAgent : nil) {
+        if !frame, let ua = c.siteValue(h, "useragent") ?? (c.siteValue(h, "version") == "mobile" ? mobileUserAgent : nil)
+            ?? ((c.siteValue(h, "safari") ?? SiteSettings.fallback("safari")) == "off" ? ownUserAgent : nil) {
             let sel = NSSelectorFromString("_setCustomUserAgent:")
             if p.responds(to: sel) { p.perform(sel, with: ua) }
         }
@@ -692,10 +775,13 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         // A download button often loads its file into a hidden frame. An advert's frame does not get
         // to save files by itself: only the page's own site, or after a click or an action of Claude's.
-        let asked = response.isForMainFrame || currentDriver == "claude" || Date().timeIntervalSince(lastRealInput) < 30
+        let asked = response.isForMainFrame || currentDriver == "claude" || Date().timeIntervalSince(lastRealInput) < Tab.askedFor
             || response.response.url?.host().map(Store.siteHost) == Store.siteHost(host)
         if !response.canShowMIMEType || (asked && disposition.lowercased().hasPrefix("attachment")) {
-            decisionHandler(.download)
+            let opened = response.isForMainFrame && (loadClicked || awaited != nil && committed !== awaited)
+            maySave(response.response.suggestedFilename, site: pageHost.isEmpty ? response.response.url?.host()?.lowercased() ?? "" : pageHost, opened: opened) { ok in
+                decisionHandler(ok ? .download : .cancel)
+            }
         } else {
             decisionHandler(.allow)
         }
@@ -721,7 +807,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         applySite()
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { leaving = true }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { leaving = true; loadClicked = pageClicked }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         committed = navigation
@@ -746,6 +832,16 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         emptyPopup = false
         cleanedTo = nil
         host = webView.url?.host()?.lowercased() ?? ""
+        refusedApps = []
+        pageCame = Date(); pageHost = host
+        refusedFiles = false
+        firstTouch = nil
+        // It came over http after the warning: the user said Continue.
+        if askedHTTP, let h = asksHTTP?.host()?.lowercased(), h == host, webView.url?.scheme == "http" {
+            heldHTTP = nil
+            browser.content.setSite(self, h, key: "http", value: "allow", actor: Person.id)
+        }
+        asksHTTP = nil
         closeLoginMenu()
         endPasskeyAsk()
         // A pending login survives the move to another site: single sign-on pages go
@@ -765,6 +861,13 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         refreshChrome()
         if !isPrivate, !showsError, let url = webView.url?.absoluteString {
             try? browser.store.addVisit(url: url, title: webView.title ?? "", actor: currentDriver)
+        }
+        // The user's pages, private ones too; not those Claude opens or drives.
+        if !showsError, currentDriver == Person.id {
+            PageReports.visited(webView.url, isPrivate: isPrivate, now: { [weak webView] in (webView?.url, webView?.title) }) { [weak self] in
+                guard let self, self.window.isShown, let i = try? await self.webView.takeSnapshot(configuration: nil), let t = i.tiffRepresentation else { return nil }
+                return NSBitmapImageRep(data: t)?.representation(using: .jpeg, properties: [.compressionFactor: 0.5])
+            }
         }
         Task { await self.markLoginForm() }
         Task { await self.keepText() }
@@ -808,6 +911,15 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let e = error as NSError, failed = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+        // What stopped the https page behind a warning about http is told only when the warning goes: at Go
+        // Back, or up to a second after another page was asked for, whose place it must not take.
+        if let held = heldHTTP, failed?.scheme == "https", failed?.host()?.lowercased() == held {
+            DispatchQueue.main.async { self.heldFailed(held) }
+            return
+        }
+        // The same without a warning's trace: another page is on its way.
+        if e.code != NSURLErrorCancelled, webView.isLoading, let failed, failed != webView.url { return }
         leaving = false
         if navigation === awaited { awaited = nil }
         showError(error)
@@ -920,6 +1032,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
             let t = browser.newWindow(url: nil, show: false, configuration: configuration, frame: frame)
             t.window.tabbingMode = .disallowed
             t.emptyPopup = true
+            if pageClicked { t.lastRealInput = lastRealInput }
             opened.append(t.id)
             if byClaude { t.claudeDriving(); t.inherit(self) }
             if userFacing { t.window.makeKeyAndOrderFront(nil) } else if window.isShown && !byClaude { t.window.orderFront(nil) }
@@ -927,6 +1040,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         }
         let t = browser.newTab(url: nil, beside: self, select: userFacing, configuration: configuration)
         t.emptyPopup = true
+        if pageClicked { t.lastRealInput = lastRealInput }   // a link that opens a tab for its file
         opened.append(t.id)
         if byClaude { t.claudeDriving(); t.inherit(self) }
         return t.webView
@@ -975,9 +1089,21 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     /// orders a window in to show a sheet, so in a hidden or ghost window (or a tab behind another)
     /// it waits, answered by `toque dialog`, and appears when the window is shown.
     func showDialog() {
+        askToSave()
         guard let d = dialog, d.alert.window.sheetParent == nil, window.isShown else { return }
+        d.alert.window.preventsApplicationTerminationWhenModal = false   // a page's question never keeps the app from quitting
         d.alert.beginSheetModal(for: window) { [weak self] response in
             MainActor.assumeIsolated { self?.answerDialog(d, response) }
+        }
+    }
+
+    /// Once a window or tab has come to the front (3 s at most): a sheet put on it before that may never be drawn, though the
+    /// window goes grey and takes no clicks. A window that was a ghost can still lose it (hopper#2607).
+    func showDialogSoon() {
+        guard dialog != nil || fileQuestion != nil else { return }
+        Task {
+            for i in 0..<30 where i < 2 || !window.isKeyWindow { try? await Task.sleep(for: .milliseconds(100)) }
+            showDialog()
         }
     }
 
@@ -1032,6 +1158,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
         alert.messageText = "Allow \(origin.host) to use your \(keys.joined(separator: " and "))?"
         alert.addButton(withTitle: "Allow")
         alert.addButton(withTitle: "Don't Allow")
+        alert.window.preventsApplicationTerminationWhenModal = false   // a page's question never keeps the app from quitting
         alert.beginSheetModal(for: window) { r in
             MainActor.assumeIsolated {
                 let ok = r == .alertFirstButtonReturn
@@ -1042,7 +1169,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
     }
 
     /// Claude's tab in a window the user can't see: a sheet would bring that window on screen.
-    private var hiddenClaude: Bool { owner == "claude" && !window.isShown }
+    var hiddenClaude: Bool { owner == "claude" && !window.isShown }
 
     /// Undoes `toque peek`: the window where it was, taking clicks again.
     func endPeek() {
@@ -1059,6 +1186,7 @@ final class Tab: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDele
 
     func windowWillClose(_ notification: Notification) {
         if let d = dialog { answerDialog(d, .alertSecondButtonReturn) }   // a held dialog never had a sheet to end
+        if !fileAnswers.isEmpty { emptyPopup = false; answerFiles(false) }
         closeOpenBox(refocus: false)
         closeLoginMenu()
         dropPendingLogin()

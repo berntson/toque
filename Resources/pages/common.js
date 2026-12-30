@@ -51,7 +51,7 @@ function badge(url) {
 }
 
 function nav(here) {
-  const pages = [['start', 'Start'], ['history', 'History'], ['bookmarks', 'Bookmarks'], ['downloads', 'Downloads'], ['blocking', 'Blocking']];
+  const pages = [['start', 'Start'], ['history', 'History'], ['bookmarks', 'Bookmarks'], ['downloads', 'Downloads'], ['blocking', 'Blocking'], ['actions', 'Claude']];
   return `<nav class="pages">${pages.map(([p, l]) => `<a href="browser://${p}" class="${p === here ? 'here' : ''}">${l}</a>`).join('')}</nav>`;
 }
 

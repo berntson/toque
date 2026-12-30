@@ -32,6 +32,7 @@
   }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 14px; border-radius: 9px; background: var(--panel); color: var(--danger); box-shadow: 0 2px 12px #0004; }
   .count { color: var(--soft); font-size: 12px; margin-right: 10px; }
+  .sees { color: var(--soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
   .pk-row[data-inner] { padding-left: 32px; }
   #dataFilter { width: 200px; }
 </style>
@@ -55,7 +56,7 @@
   };
 
   // Toque's own categories' icons, Lucide's drawings (lucide-static 1.52.0, ISC; ICONS rule 12):
-  // app-window, file-text, shield, globe, download, key-round. The part draws the other categories'.
+  // app-window, file-text, shield, globe, download, key-round, puzzle. The part draws the other categories'.
   const ICONS = {
     newtab: [['rect', { x: '2', y: '4', width: '20', height: '16', rx: '2' }], ['path', { d: 'M10 4v4' }], ['path', { d: 'M2 8h20' }], ['path', { d: 'M6 4v4' }]],
     pages: [['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }],
@@ -65,32 +66,37 @@
     downloads: [['path', { d: 'M12 15V3' }], ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['path', { d: 'm7 10 5 5 5-5' }]],
     logins: [['path', { d: 'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z' }],
       ['circle', { cx: '16.5', cy: '7.5', r: '.5', fill: 'currentColor' }]],
+    extensions: [['path', { d: 'M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z' }]],
   };
 
   // What the shared window has no control for, drawn as more rows in its own classes: the default
-  // browser (General), each site's own settings and the data sites keep (Websites).
+  // browser (General), each site's own settings and the data sites keep (Websites), and Extensions.
   const SITE = [
     ['zoom', 'Page zoom', [50, 75, 85, 100, 115, 125, 150, 175, 200, 250, 300].map((n) => [String(n), n + '%'])],
     ['dark', 'Dark pages', [['on', 'On'], ['off', 'Off']]],
     ['block', 'Ad blocking', [['on', 'On'], ['off', 'Off']]],
+    ['paywalls', 'Block paywalls', [['on', 'On'], ['off', 'Off']]],
+    ['safari', 'Look like', [['full', 'Safari'], ['plain', 'Safari, simpler'], ['off', 'Toque']]],
     ['popups', 'Pop-up windows', [['allow', 'Allow'], ['block', 'Block']]],
     ['autoplay', 'Autoplay', [['no-sound', 'Muted only'], ['click', 'After a click'], ['allow', 'Always']]],
     ['camera', 'Camera', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
     ['microphone', 'Microphone', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
     ['location', 'Location', [['ask', 'Ask'], ['allow', 'Allow'], ['deny', 'Deny']]],
   ];
-  const web = { sites: {}, open: [], isDefault: true, data: null, shown: '', filter: '', sure: '' };
+  const web = { sites: {}, open: [], isDefault: true, data: null, shown: '', filter: '', sure: '', extensions: [] };
 
   async function loadWebsites() {
-    const [sites, now] = await Promise.all([call('sites'), call('websites')]);
+    const [sites, now, extensions] = await Promise.all([call('sites'), call('websites'), call('extensions')]);
+    web.extensions = extensions;
     web.sites = Object.fromEntries(sites.map((s) => [s.host, s.settings || {}]));
     web.open = now.open; web.isDefault = now.default;
+    web.sync = now.sync;
     // Refused outside the Settings window (a browser://settings tab): that section is left out.
     if (web.data === null) web.data = await call('website data').catch(() => false);
   }
 
   function node(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
-  const section = (title, rows) => rows.length ? node(`<div class="pk-section"><div class="pk-group">${esc(title)}</div><div class="pk-rows">${rows.join('')}</div></div>`) : null;
+  const section = (title, rows) => rows.length ? node(`<div class="pk-section">${title ? `<div class="pk-group">${esc(title)}</div>` : ''}<div class="pk-rows">${rows.join('')}</div></div>`) : null;
   const row = (label, control, attrs = '') => `<div class="pk-row" ${attrs}><div class="pk-label"><div class="pk-t">${label}</div></div><div class="pk-ctl">${control}</div></div>`;
   const button = (label, act, value = '', more = '') => `<button type="button" class="pk-button${more}" data-act="${act}" data-value="${esc(value)}">${label}</button>`;
 
@@ -114,15 +120,31 @@
     return [row('Find a site', `<input type="search" class="pk-text" id="dataFilter" aria-label="Find a site" value="${esc(web.filter)}">`), ...rows];
   }
 
+  // How syncing stands, and the way to take it all out of iCloud again.
+  function syncRows() {
+    const s = web.sync, names = s.devices.map((d) => row(esc(d.name), `<span class="count">${d.tabs === 1 ? '1 tab' : d.tabs + ' tabs'}</span>`));
+    return [row('iCloud', `<span class="count">${esc(s.status)}</span>`), ...names, row('What Toque keeps in iCloud', web.sure === 'icloud'
+      ? `<div class="pk-buttons">${button('Delete and Stop Syncing Everywhere', 'erase', '', ' pk-danger')}${button('Cancel', 'keep')}</div>` : button('Delete…', 'sure', 'icloud'))];
+  }
+
+  // One row each, as in Safari: what it is, what it sees, its switch. A service has a switch once it is connected.
+  function extensionRow(e) {
+    const on = `<button type="button" class="pk-switch" role="switch" aria-checked="${e.on}" aria-label="${esc(e.title || e.name)}" data-focus="ext:${esc(e.name)}" data-act="${e.service ? 'service' : 'ext'}" data-value="${esc(e.name)}"></button>`;
+    return `<div class="pk-row"><div class="pk-label"><div class="pk-t">${esc(e.title || e.name)}</div>${e.sees ? `<div class="sees">${esc(e.sees)}</div>` : ''}</div><div class="pk-ctl">${e.service
+      ? `<span class="count">${esc(e.status)}</span>${button(e.connected ? 'Account' : 'Set Up…', 'serviceOpen')}${e.connected ? `<span style="width:12px"></span>${on}` : ''}` : on}</div></div>`;
+  }
+
   class ToquePrefs extends P.PrefsWindow {
     categoryBody(id) {
       const out = super.categoryBody(id);
       if (id === 'General') out.unshift(section('Default browser', [web.isDefault ? row('Toque opens links from other apps', '') : row('Open links from other apps in Toque', button('Set as Default…', 'default'))]));
+      if (id === 'General' && web.sync && web.sync.available && web.sync.on) out.push(section('Your other devices', syncRows()));
       if (id === 'Websites') {
         const own = Object.keys(web.sites).filter((h) => SITE.some(([k]) => web.sites[h][k] !== undefined) && !web.open.includes(h));
         out.push(section('Open now', web.open.map(siteRows)), section('Other websites with their own settings', own.map(siteRows)));
         if (web.data) out.push(section('Cookies and website data', dataRows()));
       }
+      if (id === 'Extensions') out.push(web.extensions.length ? section('', web.extensions.map(extensionRow)) : node('<p class="pk-empty">No extensions</p>'));
       return out;
     }
   }
@@ -138,6 +160,13 @@
       if (b.dataset.act === 'sure') web.sure = v;
       if (b.dataset.act === 'keep') web.sure = '';
       if (b.dataset.act === 'remove') { web.sure = ''; web.data = await call('website data remove', [v]); }
+      if (b.dataset.act === 'erase') { web.sure = ''; await call('sync erase'); await loadWebsites(); }
+      if (b.dataset.act === 'serviceOpen') await call('service open');
+      if (b.dataset.act === 'service' || b.dataset.act === 'ext') {
+        const on = b.getAttribute('aria-checked') !== 'true';
+        await (b.dataset.act === 'ext' ? call(on ? 'ext on' : 'ext off', [v]) : call(on ? 'service on' : 'service off'));
+        web.extensions = await call('extensions');
+      }
       if (b.dataset.act === 'default') web.isDefault = await call('default browser');
     } catch (err) { sayProblem('That didn’t work', err); }
     redraw();
@@ -177,6 +206,8 @@
       storage: (() => { try { return localStorage; } catch { return undefined; } })(),
     });
     window.toquePrefs = win;
+    // The part leaves out a category with no settings in it; Extensions has only rows of our own.
+    if (!win.cats.some((c) => c.id === 'Extensions')) win.cats.splice(win.cats.findIndex((c) => c.id === 'Keyboard'), 0, { id: 'Extensions', icon: 'extensions' });
     document.getElementById('prefs').replaceWith(win.el);
     await win.load();
     // An address names a category (browser://settings#Privacy).
@@ -187,7 +218,7 @@
     // Opened again: the sites open and the data kept have changed since.
     window.onSettingsShown = async () => { web.data = null; await loadWebsites(); if (!win.typing()) redraw(); };
     window.onBrowserChanged = async (t) => {
-      if (t.includes('sites')) { await loadWebsites(); if (!win.typing()) redraw(); }
+      if (t.includes('extensions') || t.includes('sites') || t.includes('sync') || t.includes('tabs') || t.includes('settings')) { await loadWebsites(); if (!win.typing()) redraw(); }
       if (!t.includes('settings')) return;
       await win.refresh();
       // Another window look has another toolbar list: the schema says which.

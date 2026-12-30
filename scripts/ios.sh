@@ -23,6 +23,9 @@ fi
 # ios/Toque.xcconfig, and ios/Mine.xcconfig over it: the last line that sets a name wins.
 setting() { { cat ios/Toque.xcconfig; cat ios/Mine.xcconfig 2>/dev/null || true; } | sed -nE "s#^ *$1 *= *([^ /]+).*#\1#p" | tail -1; }
 app_id="$(setting TOQUE_APP_ID)"
+# Syncing through iCloud (docs/SYNC.md): the container in Mine.xcconfig, or a private file's (BoltOns/build.env).
+cloud=()
+[[ -n "$(setting TOQUE_CLOUD)" || ! -f BoltOns/build.env ]] || { c="$(source BoltOns/build.env; print -r -- "${TOQUE_CLOUD:-}")"; [[ -z $c ]] || cloud=("TOQUE_CLOUD=$c" TOQUE_ENTITLEMENTS=Cloud.entitlements); }
 find_team() {
   team="${TOQUE_TEAM:-$(setting DEVELOPMENT_TEAM)}"; team="${team:-$(cat BoltOns/apple-team 2>/dev/null || true)}"
   [[ -n $team ]] || { echo "Whose copy is this? Make ios/Mine.xcconfig with your own app ID and Apple team: ios/Toque.xcconfig says how." >&2; exit 1; }
@@ -37,7 +40,7 @@ if [[ $mode == testflight ]]; then
   number="$(date -u +%Y%m%d.%H%M)"   # rises with every upload, as Apple requires
   archive="$out/Toque.xcarchive"; rm -rf "$archive"
   xcodebuild -project ios/Toque.xcodeproj -scheme Toque -configuration Release -destination "generic/platform=iOS" \
-    -derivedDataPath "$out" -archivePath "$archive" DEVELOPMENT_TEAM="$team" CURRENT_PROJECT_VERSION="$number" \
+    -derivedDataPath "$out" -archivePath "$archive" DEVELOPMENT_TEAM="$team" CURRENT_PROJECT_VERSION="$number" $cloud \
     -allowProvisioningUpdates -quiet archive
   # Apple refuses private methods: none of WebKit's underscored names may be in the app.
   if strings -a "$archive/Products/Applications/Toque.app/Toque" | grep -E '^_(set)?(NetworkConnectionIntegrity|networkConnectionIntegrity)'; then echo "a private WebKit method is in the app" >&2; exit 1; fi
@@ -59,7 +62,7 @@ if [[ $mode == phone ]]; then
   [[ -n $phone ]] || { echo "No iPhone found: plug it in, or put it on this network once it has been paired in Xcode, and unlock it." >&2; exit 1; }
   extra=(); [[ "${2:-}" == --no-safari ]] && extra=(CODE_SIGN_ENTITLEMENTS=)
   xcodebuild -project ios/Toque.xcodeproj -scheme Toque -configuration Release -destination "id=$phone" -derivedDataPath "$out" \
-    DEVELOPMENT_TEAM="$team" $extra -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet build
+    DEVELOPMENT_TEAM="$team" $cloud $extra -allowProvisioningUpdates -allowProvisioningDeviceRegistration -quiet build
   xcrun devicectl device install app --device "$phone" "$out/Build/Products/Release-iphoneos/Toque.app" -q
   xcrun devicectl device process launch --device "$phone" "$app_id" -q 2>/dev/null || echo "Installed; unlock the phone and open Toque there."
   exit 0

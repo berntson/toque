@@ -692,6 +692,17 @@ function s_set_session_storage_item(key, value) { const v = { emptyArr: '[]', em
 function s_trusted_set_local_storage_item(key, value) { putItem('localStorage', key, when(value)); }
 //# trusted-set-session-storage-item
 function s_trusted_set_session_storage_item(key, value) { putItem('sessionStorage', key, when(value)); }
+//# stop-inline-scripts
+// Ours, for site lists. The scripts written into the page itself, and its on… handlers, don't run; its script
+// files do. For addresses whose path (with its query) fits, or all. A page can only make its policy
+// stricter, so one that allows script files but not inline ones is added before the first script is read.
+function s_stop_inline_scripts(path) {
+  if (!test(path)(location.pathname + location.search)) return;
+  const m = document.createElement('meta');
+  m.httpEquiv = 'Content-Security-Policy'; m.content = "script-src * data: blob: 'unsafe-eval'";
+  const put = () => { if (!document.head) return false; document.head.prepend(m); m.remove(); return true; };
+  if (!put()) { const o = new MutationObserver(() => { if (put()) o.disconnect(); }); o.observe(document, { childList: true, subtree: true }); }
+}
 //# remove-attr | ra
 function s_remove_attr(names, selector, how) { classesOrAttributes(names, selector, how, (e, n) => e.removeAttribute(n), (n) => `[${CSS.escape(n)}]`); }
 //# remove-class | rc

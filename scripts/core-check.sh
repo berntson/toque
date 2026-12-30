@@ -2,7 +2,7 @@
 # The core has nothing personal in it (docs/BOLT-ONS.md): looks through every tracked or new file
 # outside BoltOns/ for this Mac's account and full name, home folders, email addresses, and the words
 # in BoltOns/personal-words.txt. The bundle identifier (net.NAME…) is allowed: macOS keeps cookies under it.
-# So are the copyright line and the README's line on who designed it.
+# Allowed too are the copyright line and the README's line on who designed it.
 #   core-check.sh            the search (instant)
 #   core-check.sh --build    also builds the core without BoltOns/ (about a minute) and tries it
 set -uo pipefail

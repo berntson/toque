@@ -1,5 +1,8 @@
 import BrowserCore
+import Extras
+import CloudSync
 import SwiftUI
+import UserNotifications
 import WebKit
 
 // What the app holds: the open tabs, which one shows, and the core's store.
@@ -39,9 +42,11 @@ final class Phone {
     var isPrivate: Bool { tab?.isPrivate ?? false }
 
     func start() {
+        Extras.install()
         content.start()
         restore()
         if tabs.isEmpty { newTab() }
+        startSyncing()
         #if DEBUG
         Trial.start()
         #endif
@@ -156,7 +161,61 @@ final class Phone {
         changes += 1
         appearance = Settings.string("look.appearance")
         content.refresh()
-        if settings { content.settingsChanged() }
+        if settings { content.settingsChanged(); Syncer.shared.settingsChanged() }
+        Syncer.shared.poke()
+    }
+
+    // MARK: Other devices (docs/SYNC.md)
+
+    private func startSyncing() {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        Syncer.shared.start(store, name: UIDevice.current.name, kind: pad ? "ipad" : "iphone", tabs: { [weak self] in
+            .init((self?.tabs ?? []).filter { !$0.isPrivate }.compactMap { t in t.url.map { ($0.absoluteString, t.title) } })
+        }, arrived: { [weak self] in self?.arrived($0) })
+        listen()
+    }
+    /// iCloud says when there is something new, even while the app is away.
+    private func listen() { if Settings.bool("sync.icloud"), Sync.isAvailable, Sync.folder == nil { UIApplication.shared.registerForRemoteNotifications() } }
+
+    private func arrived(_ topics: Set<String>) {
+        changes += 1
+        if topics.contains("settings") { appearance = Settings.string("look.appearance"); content.settingsChanged(); Syncer.shared.settingsChanged() }
+        else if topics.contains("sites") { content.settingsChanged() }   // a site's `paywalls`
+        if !topics.isDisjoint(with: ["settings", "sites"]) { content.refresh() }
+        if topics.contains("blocking") { content.convert() }
+        guard topics.contains("page") else { return }
+        if UIApplication.shared.applicationState == .active { openSent(); return }
+        for p in Syncer.shared.pages {
+            let c = UNMutableNotificationContent()
+            c.title = p.title.isEmpty ? p.url.host() ?? "A page" : p.title
+            c.body = "Sent from \(p.from)"
+            c.sound = .default
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: p.id, content: c, trigger: nil))
+        }
+    }
+
+    /// Pages sent here from another device, each in a new tab, the last in front.
+    func openSent() {
+        let waiting = Syncer.shared.pages
+        guard let last = waiting.last else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: waiting.map(\.id))
+        for p in waiting { open(external: p.url) }
+        save()   // kept before they are ticked off: iOS may end the app at any moment
+        for p in waiting { Syncer.shared.opened(p) }
+        message = "From \(last.from)"
+    }
+
+    func send(_ t: PhoneTab, to d: Sync.Device) {
+        guard let u = t.url else { return }
+        do { try Syncer.shared.send(u.absoluteString, title: t.title, to: d.id); message = "Sent to \(d.name)" } catch { message = "Couldn’t send it: \(error)" }
+    }
+
+    func setSyncing(_ on: Bool) {
+        set("sync.icloud", on ? "true" : "false")
+        guard on else { return }
+        listen()
+        // For pages sent here while Toque is away.
+        if Sync.folder == nil { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
     }
 
     func set(_ key: String, _ value: String?) { _ = try? Settings.set(key, value, fromGUI: true); changed(settings: true) }
@@ -165,6 +224,7 @@ final class Phone {
         guard let h = t.host else { return }
         if t.isPrivate { t.own[key] = value ?? "" } else { _ = try? store.setSite(h, key: key, value: value.flatMap { try? SiteSettings.validate(key, $0) }, actor: Person.id) }
         changed()
+        if key == "paywalls" { content.settingsChanged() }
     }
 
     /// A site's choice: this private tab's own, or the saved one.
@@ -191,6 +251,7 @@ final class Phone {
             }
         }
         changes += 1
+        Syncer.shared.poke()
     }
 
     // MARK: Between runs

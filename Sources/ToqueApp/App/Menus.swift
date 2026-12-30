@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import CloudSync
 import WebKit
 
 // The menu bar, in Safari's order and groups. `layout` says where each command (UICommands.swift)
@@ -25,8 +26,8 @@ enum Menus {
         ("View", ["palette.show", "-", "page.stop", "page.reload", "-",
                   "page.reader", "page.translate", .submenu("Video", ["video.pip", "video.wall.add", "video.wall.remove"]), "-",
                   "zoom.reset", "zoom.in", "zoom.out", "-",
-                  "dark.toggle", "block.toggle", "mobile.toggle", "show.blocking", "-", "toolbar.customize"]),
-        ("History", ["page.home", "history.back", "history.forward", "-", "tab.reopen", "-", "show.history"]),
+                  "dark.toggle", "block.toggle", "mouse.toggle", "mobile.toggle", "show.blocking", "-", "toolbar.customize"]),
+        ("History", ["page.home", "history.back", "history.forward", "-", "tab.reopen", "-", "show.history", "-", "show.actions", "claude.stop"]),
         ("Bookmarks", ["show.bookmarks", "bookmark.toggle"]),
         ("Window", ["tab.previous", "tab.next", "tab.overview", "-", "tab.pin", "tab.mute", "-", "show.downloads"]),
         ("Help", ["help.guide", "help.keys"]),
@@ -115,6 +116,7 @@ enum Menus {
                         s.addItem(.separator())
                         system(s, "Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:)))
                     }
+                case "File": m.delegate = SendMenu.shared
                 case "View": m.delegate = PageMenu.shared
                 case "History": m.delegate = HistoryMenu.shared
                 case "Bookmarks": m.delegate = BookmarksMenu.shared
@@ -209,11 +211,45 @@ final class HistoryMenu: NSObject, NSMenuDelegate {
             rows.append(PageItem.make(url, r["title"] as? String))
             if rows.count == Self.count { break }
         }
-        guard !rows.isEmpty else { return }
-        for (n, i) in ([.separator()] + rows + [.separator()]).enumerated() {
+        // The tabs open on the user's other devices, a submenu each (docs/SYNC.md).
+        let others = Syncer.shared.devices.filter { !$0.tabs.isEmpty }.map { d in
+            let holder = NSMenuItem(title: "Tabs on \(d.name)", action: nil, keyEquivalent: "")
+            holder.image = NSImage(systemSymbolName: SendMenu.symbol(d), accessibilityDescription: nil)
+            holder.submenu = NSMenu(title: holder.title)
+            d.tabs.prefix(BookmarksMenu.most).forEach { holder.submenu!.addItem(PageItem.make($0.url, $0.title)) }
+            return holder
+        }
+        let parts = [rows, others].filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return }
+        for (n, i) in (parts.flatMap { [.separator()] + $0 } + [.separator()]).enumerated() {
             i.tag = -1
             menu.insertItem(i, at: all + n)
         }
+    }
+}
+
+/// The File menu's "Send to" items, one for each of the user's other devices, under Share.
+final class SendMenu: NSObject, NSMenuDelegate {
+    @MainActor static let shared = SendMenu()
+    static func symbol(_ d: Sync.Device) -> String { d.kind == "iphone" ? "iphone" : d.kind == "ipad" ? "ipad" : "laptopcomputer" }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        MainActor.assumeIsolated {
+            for i in menu.items where i.tag == -1 { menu.removeItem(i) }
+            guard let share = menu.items.firstIndex(where: { $0.tag == UICommands.tag("page.share") }) else { return }
+            for (n, d) in Syncer.shared.devices.enumerated() {
+                let i = NSMenuItem(title: "Send to \(d.name)", action: #selector(send(_:)), keyEquivalent: "")
+                i.target = self; i.representedObject = d.id; i.tag = -1
+                menu.insertItem(i, at: share + 1 + n)
+            }
+        }
+    }
+
+    @MainActor private var tab: Tab? { Browser.shared.tab(for: NSApp.keyWindow) ?? Browser.shared.frontTab }
+    @MainActor func validateMenuItem(_ i: NSMenuItem) -> Bool { UICommands.onSite(tab) }
+    @MainActor @objc private func send(_ i: NSMenuItem) {
+        guard let t = tab, let url = t.webView.url?.absoluteString else { return }
+        if (try? Browser.shared.send(url, title: t.webView.title ?? "", to: i.representedObject as? String)) == nil { NSSound.beep() }
     }
 }
 

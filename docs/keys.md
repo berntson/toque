@@ -81,6 +81,8 @@ In the palette, a prefix narrows the list: `>` commands, `#` open tabs, `*` book
 | Start Page | `page.home` | ⇧⌘H |
 | The ten pages opened last | | |
 | Show All History | `show.history` | ⌘Y |
+| Show What Claude Did | `show.actions` | |
+| Stop Claude, or Let Claude Continue (user only) | `claude.stop` | ⌃⌘. |
 
 ## Bookmarks
 
@@ -133,6 +135,7 @@ through the choices (dark levels on the page, new-tab choices on a new tab); Esc
 | New Tab Text… (greeting, quote, lines, none) | `newtab.text` |
 | New Tab Opacity… (0–100) | `newtab.opacity` |
 | Hat on the Icon… | `look.hat` |
+| Send to Device… (only with syncing on) | `page.send` |
 
 The palette also finds open tabs, bookmarks and history.
 

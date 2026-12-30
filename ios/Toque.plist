@@ -5,7 +5,8 @@
   <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>UIFileSharingEnabled</key><true/>
   <key>LSSupportsOpeningDocumentsInPlace</key><true/>
-  <key>UIBackgroundModes</key><array><string>audio</string></array>
+  <key>UIBackgroundModes</key><array><string>audio</string><string>remote-notification</string></array>
+  <key>ToqueCloud</key><string>$(TOQUE_CLOUD)</string>
   <key>NSUserActivityTypes</key><array><string>NSUserActivityTypeBrowsingWeb</string></array>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
   <key>LSApplicationQueriesSchemes</key><array><string>mailto</string><string>tel</string><string>sms</string><string>facetime</string><string>maps</string><string>itms-apps</string><string>zoommtg</string><string>zoomus</string><string>msteams</string><string>spotify</string></array>

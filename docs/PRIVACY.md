@@ -3,8 +3,9 @@
 Reviewed 31 October 2026 (hopper#906). Two goals, in this order (31 October 2026):
 **behave as Safari does**, so sites work and Toque adds nothing that would single you out, and **share as little as
 Safari allows**. Where Safari or Private Safari sends less, or adds noise, Toque may do the same,
-in ordinary browsing too. Toque never sends anything Safari would not, and never claims to be
-another browser. Give up data to make a site work, never more than it needs.
+in ordinary browsing too. Toque never sends anything Safari would not. It tells sites it is
+the Safari of your Mac, whose engine it shares; Settings › Websites › Look to websites like has it give its own name instead
+(`privacy.looksLike`). Give up data to make a site work, never more than it needs.
 
 Toque runs on a Mac, so it matches **Mac Safari** exactly. iPhone Safari is evidence of what Apple
 thinks safe to withhold, not something to imitate: an iPhone's screen, touch and GPU would
@@ -57,6 +58,7 @@ Measured on a MacBook with macOS 27.0 and Safari 27.0.
 | Global Privacy Control (`Sec-GPC`, `navigator.globalPrivacyControl`) | none (MDN: not supported; WebKit has a public switch since macOS 27, Safari no setting) | none as far as documented | none | was sent on every request, and `true` to scripts | **off, as Safari** (31 October 2026, hopper#908); on for a site with `toque site HOST gpc on` |
 | IP address | real, or hidden by iCloud Private Relay | Private Relay also hides it from known trackers | as Mac | real; WKWebView cannot use Private Relay | note only |
 | Error trackers' tracing headers (`sentry-trace`, `baggage`, added by a page's own Sentry) | sent | sent | sent | **dropped** from pages' fetch and XHR (`privacy.stripTraceHeaders`, on; Claude, 22 November 2026, hopper#1981): they link a visit across a site's servers, and they force a CORS preflight that some servers refuse, which broke one site's form in every browser | keep dropped |
+| Mouse movement with no button held | every move | same | no mouse | as Safari; with `privacy.blockMouseMoves` on, **none** (hopper#2516), except on sites set to `mousemoves allow`. Entering and leaving elements (`mouseover` and the like, with the place) still reaches the page, since menus need it. A page's frames follow the page's site. A site can tell that a mouse clicks without moving, so "are you human" checks may ask more often | setting, off by default |
 | Toque's own headers | — | — | — | none (measured) | keep |
 | Keep-alive requests | — | — | — | Safari's own headers, read from a web view (aca18b6); a `mode=page` check runs with the tab's privacy level | keep |
 | Toque's scripts | — | — | — | in their own script worlds, invisible to the page; Dark Reader's styles and cosmetic filtering change the page as the same Safari extensions would | keep |
@@ -116,6 +118,11 @@ search: on this Mac only, never sent anywhere, out of Toque's backups, and gone 
 or after a year. It leaves out private windows, Claude's browsing, pages with a password field, and pages a site marks
 `no-store`, as banks and webmail usually do; a page that is private but not marked is kept, so set such a site to never:
 `toque site HOST text never`.
+
+## Syncing
+
+Off until you turn it on. Then bookmarks, history, open tabs, blocking rules and some choices go to your own iCloud account, and to no
+server of ours: [SYNC.md](SYNC.md) lists what goes, what never does, and who can read it.
 
 ## Looking for a new version
 

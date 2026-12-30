@@ -18,7 +18,7 @@ mkdir -p "$TMP/www" "$H/cache/lists"
 for id in $(sed -n 's/^ *List(id: "\([^"]*\)".*/\1/p' Sources/BrowserCore/Blocking/Blocklists.swift); do echo '! made up' > "$H/cache/lists/$id.txt"; done
 P=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 -I test/blocking/make.py "$TMP" "$P"
-echo 'made up' > "$TMP/www/file.bin"; echo '<title>Second</title><body style="background:white">second' > "$TMP/www/two.html"; cp test/bugs/dark.html "$TMP/www/"
+echo 'made up' > "$TMP/www/file.bin"; echo '<title>Second</title><body style="background:white">second' > "$TMP/www/two.html"; cp test/bugs/dark.html test/bugs/cover.html "$TMP/www/"
 python3 -I test/blocking/serve.py "$P" "$TMP/www" >/dev/null 2>&1 & S=$!
 trap 'xcrun simctl terminate "$D" $ID 2>/dev/null; kill $S 2>/dev/null; rm -rf "$TMP"' EXIT
 fails=0
@@ -90,7 +90,8 @@ check "and not the private one" "$([[ "$out[11]" == *secret* ]] && echo there ||
 check "the desktop version is asked for" "$out[14]" "Macintosh"
 check "a download arrives" "$out[17]" "done"
 check "commands that need the Mac's window say so" "$out[18]" "isn't on iPhone"
-check "the files for Safari are sound, with the site let off" "$out[20]" "5 sound, 5 let off.example.com"
+n=$([[ -d BoltOns/site-lists ]] && echo 6 || echo 5)   # one more with a site list, which a shared copy lacks
+check "the files for Safari are sound, with the site let off" "$out[20]" "$n sound, $n let off.example.com"
 out=("${(@f)$(go <<X
 tab 1
 sleep 1
@@ -113,10 +114,43 @@ eval getComputedStyle(logo).fill
 open $U/dark.html?plain
 sleep 2
 eval getComputedStyle(note).backgroundColor
+open $U/dark.html?picture
+sleep 3
+eval getComputedStyle(over).color
+eval getComputedStyle(push).color === "rgb(17, 17, 17)" ? "as made" : "darkened"
+eval getComputedStyle(below).color === "rgb(29, 29, 31)" ? "as made" : "darkened"
+open $U/dark.html?logos
+sleep 3
+eval [inked, onpicture, mixed, solid, blue].map((i) => i.hasAttribute("data-toque-logo") ? "turned" : "kept").join()
 X
 )}")
+# A page that asks for the whole screen, as Google's results do, stays below the clock (hopper#2571).
+cover=("${(@f)$(go <<X
+open $U/cover.html
+sleep 0.5
+top
+eval getComputedStyle(bar).paddingTop
+eval scrollTo(0, 300)
+sleep 0.3
+eval scrollTo(0, 0)
+sleep 0.5
+top
+focus #q
+sleep 1.5
+top
+X
+)}")
+clear() { [[ "$1" =~ '^off 0, inset ([0-9]+) of ([0-9]+)' && $match[1] == $match[2] && $match[1] -gt 0 ]] && echo clear || echo "$1"; }
+check "a page that asks for the whole screen starts below the clock" "$(clear "$cover[3]")" "clear"
+check "and leaves no second gap there" "$cover[4]" "0px"
+check "and scrolls back to there" "$(clear "$cover[9]")" "clear"
+check "and stays there with the keyboard up" "$(clear "$cover[12]")" "clear"
 check "a page dark by itself keeps its colours" "$out[18]" "rgb(255, 255, 255)"
 check "a light one is darkened, its variables too" "$out[21]" "rgb(27, 30, 31)"
+check "words on a light picture keep their colour" "$out[24]" "rgb(29, 29, 31)"
+check "but not on a button there" "$out[25]" "darkened"
+check "nor beside the picture" "$out[26]" "darkened"
+check "a dark logo is turned light, other pictures kept" "$out[29]" "turned,kept,kept,kept,turned"
 check "tabs are back after the app is ended" "$out[1]" "two.html"
 check "a page has its picture taken" "$out[5]" "shown, picture"
 check "but not on its way to the tab view" "$out[8]" "no picture"

@@ -89,7 +89,7 @@ public enum Settings {
         .init("blocking.enabled", .bool, true, "Block ads and trackers. Per-site overrides with `toque site HOST block off`."),
         .init("blocking.cosmetic", .bool, true, "Also hide ad boxes and run the in-page fixes (scriptlets)."),
         .init("blocking.annoyances", .bool, true, "Also hide cookie banners and other annoyances."),
-        .init("blocking.paywalls", .bool, true, "Also use the list for news sites' paywalls."),
+        .init("blocking.paywalls", .bool, true, "Show the whole of an article the page has loaded but hides or covers, and use the site lists you have added for news sites' paywalls (`toque lists add`)."),
         .init("agents.ignoreFiles", .bool, true, "Keep files that sites write for AI agents (llms.txt, agents.txt and the like, at a site's top level) out of Claude's tabs; the user's own tabs open them. Per site: `toque site HOST agentfiles allow`."),
         .init("autoplay", .choice(["no-sound", "click", "allow"]), "no-sound",
               "Media autoplay: muted only, nothing until a click, or everything (for tabs opened after a change). Claude's hidden windows are always silent."),
@@ -99,9 +99,12 @@ public enum Settings {
               "When a finished download leaves the toolbar's list (the file stays; browser://downloads keeps the record): after a day, once it finishes, or when the app quits. The list holds at most 20."),
         .init("links.stripTracking", .bool, true, "Remove tracking parameters (utm_*, fbclid, gclid… from AdGuard's URL Tracking list and uBlock's privacy list) from pages you open."),
         .init("links.skipRedirects", .bool, true, "Go straight to the real address behind redirect links (google.com/url?q=…, l.facebook.com, Outlook safe links)."),
-        .init("links.preferHTTPS", .bool, true, "Load the secure (https) version of a site when it has one; fall back to http when not."),
+        .init("links.preferHTTPS", .bool, true, "Load the secure (https) version of a site when it has one, and ask before opening one that has only http (not for this Mac or the local network). Per site: `toque site HOST http allow`."),
+        .init("privacy.separateSites", .bool, false, "Give each site inside a page a process of its own (WebKit's Site Isolation), so one that breaks in cannot read the page around it, and one that is stuck does not stop it. Works from the next start of Toque."),
         .init("privacy.stripTraceHeaders", .bool, true, "Drop error trackers' tracing headers (sentry-trace, baggage) from pages' fetch and XHR requests. They follow you across a site's servers, and on some sites they break the page: a server that refuses the extra check they cause (a CORS preflight) fails the request in every browser, as one site's form did (hopper#1981). From the next page load."),
+        .init("privacy.blockMouseMoves", .bool, false, "Keep sites from following the mouse: pages are not told that it moves unless a button is held. Clicks, dragging and menus that open under the pointer still work; maps, charts and players that follow the pointer may not. Allow a site with `toque site HOST mousemoves allow`, or View › Let This Site Follow the Mouse (hopper#2516). From the next page load."),
         .init("privacy.globalPrivacyControl", .bool, false, "Send Global Privacy Control (Sec-GPC): tell sites not to sell or share your data (a legal opt-out in some places). Off, as Safari, which does not send it; on for a site with `toque site HOST gpc on` (hopper#908)."),
+        .init("privacy.looksLike", .choice(["safari", "toque"]), "safari", "What Toque tells websites it is. safari: the Safari of this Mac, whose engine it shares, with the extras Safari gives pages. toque: the same engine under its own name, without them; a few sites may then refuse it. Per site: `toque site HOST safari full|plain|off`. The Mac only."),
         .init("privacy.level", .choice(["safari", "protected", "private-safari"]), "protected",
               "Fingerprinting protection: what pages can read about this Mac (docs/PRIVACY.md). safari: as ordinary Safari, none. protected: the same with WebKit's fingerprinting protection (noise in canvas, audio and WebGL readouts, new each session, and the window's size reported as the screen; hopper#477). private-safari: all of Safari's Private Browsing protections (also known trackers' link parameters removed, and scripts kept from cross-site referrers). Private windows always use private-safari. Per site: `toque site HOST privacy safari|private-safari` or `fingerprinting on|off`. From the next page load."),
         .init("privacy.privateSites", .choice(["forget", "remember"]), "forget",
@@ -109,6 +112,8 @@ public enum Settings {
         .init("page.zoom", .number, 100, "Page zoom for sites without their own, as a percentage (50–300). ⌘+ and ⌘- set a site's own."),
         .init("history.keep", .choice(["day", "week", "two-weeks", "month", "year", "forever"]), "forever",
               "How long visits stay in the history. Older ones go once a day, just after the daily backup, which still holds them; bookmarks, site settings and notes stay."),
+        .init("sync.icloud", .bool, false,
+              "Keep bookmarks, history, open tabs, blocking rules, and choices about sites and searching the same on your Macs and iPhones, through your own iCloud (docs/SYNC.md). Never cookies, logins, private windows or Claude's browsing. Only a copy signed for iCloud has it."),
         .init("history.text", .bool, false,
               "Keep the text of pages you read, so history can be searched by what they said. It stays on this Mac, in a file of its own that no backup of Toque's holds, for a year or until the page leaves the history. Never kept: private windows, Claude's browsing, pages with a password field, pages a site marks not to be stored (banks and mail do), and sites set to never (toque site HOST text never)."),
         .init("logins.messageCodes", .bool, true, "When a page asks for a code sent by email or text, clicking the field offers it. Needs a bolt-on that can read your messages (docs/BOLT-ONS.md); without one, nothing happens.", guiOnly: true),
@@ -116,7 +121,7 @@ public enum Settings {
         .init("logins.oneClick", .bool, true,
               "One-click sign-in: on a site with one saved login, clicking a login field asks Touch ID at once, then fills and signs in. With several, the login you pick signs in.", guiOnly: true),
         .init("logins.fillOnLoad", .bool, true,
-              "Sign-in pages come up filled: an ordinary login page with a saved login shows the username and password already in, never sent. Locked, your visible tab asks Touch ID once.", guiOnly: true),
+              "Sign-in pages come up filled: an ordinary login page with a saved login shows the username at once, and the password goes in at your first click or key on the page, never sent. Locked, your visible tab asks Touch ID once.", guiOnly: true),
         .init("security.chosenCertificates", .list(nil), [String](),
               "Sites you chose to open despite a certificate this Mac doesn't trust. Each entry holds one exact certificate (host:port, then its SHA-256), so a changed certificate is refused again.", guiOnly: true),
         .init("logins.autoSignIn", .list(nil), [String](),
@@ -290,15 +295,19 @@ public enum Settings {
         "links.stripTracking": .init(category: "Privacy", group: "Links", title: "Remove tracking from links", keywords: ["utm", "fbclid", "tracking", "parameters"]),
         "links.skipRedirects": .init(category: "Privacy", group: "Links", title: "Skip redirect links", keywords: ["redirect", "outlook", "safelinks", "google", "wrapper"]),
         "links.preferHTTPS": .init(category: "Privacy", group: "Links", title: "Prefer secure connections (https)", keywords: ["https", "ssl", "secure", "upgrade"]),
+        "privacy.separateSites": .init(category: "Privacy", group: "Security", title: "Keep the sites inside a page apart", keywords: ["site isolation", "process", "iframe", "security", "sandbox"]),
         "privacy.stripTraceHeaders": .init(category: "Advanced", group: "Pages", title: "Drop error trackers' tracing headers", keywords: ["sentry", "baggage", "tracing", "cors"]),
+        "privacy.blockMouseMoves": .init(category: "Privacy", group: "Tracking", title: "Keep sites from following the mouse", keywords: ["mouse", "movement", "pointer", "session replay", "recording"]),
         "privacy.globalPrivacyControl": .init(category: "Privacy", group: "Tracking", title: "Ask sites not to sell or share your data", keywords: ["gpc", "global privacy control", "do not track", "dnt"]),
         "privacy.level": .init(category: "Privacy", group: "Tracking", title: "Fingerprinting protection",
                                labels: ["Off", "Standard", "Strict"], keywords: ["fingerprint", "canvas", "noise", "private browsing", "advanced tracking", "screen size", "audio"]),
         "privacy.privateSites": .init(category: "Privacy", group: "Private windows", title: "Site settings changed in a private window",
                                       labels: ["Forget when it closes", "Remember"], keywords: ["private browsing", "incognito", "zoom", "dark", "blocking", "permission", "camera", "microphone", "location"]),
+        "privacy.looksLike": .init(category: "Websites", group: "All websites", title: "Look to websites like", labels: ["Safari", "Toque"], keywords: ["user agent", "identity", "browser name", "compatibility"]),
         "page.zoom": .init(category: "Websites", group: "All websites", title: "Page zoom", keywords: ["text size", "bigger", "larger", "magnify"], range: (50, 300, 10)),
         "history.keep": .init(category: "General", group: "History", title: "Keep history for",
                               labels: ["A day", "A week", "Two weeks", "A month", "A year", "Forever"], keywords: ["remove", "delete", "clear", "forget", "old"]),
+        "sync.icloud": .init(category: "General", group: "iCloud", title: "Sync with your other devices", keywords: ["sync", "icloud", "iphone", "devices", "bookmarks", "history", "tabs"]),
         "history.text": .init(category: "General", group: "History", title: "Search the text of pages you read", keywords: ["full text", "find", "search", "words", "remember", "content"]),
         "logins.messageCodes": .init(category: "Logins", group: "Filling", title: "Offer codes from email and texts", keywords: ["verification", "two-factor", "2fa", "one-time", "sms", "message", "otp"]),
         "bookmarks.summarize": .init(category: "General", group: "Bookmarks", title: "Summarize new bookmarks", keywords: ["summary", "apple intelligence"]),
@@ -339,6 +348,7 @@ public enum Settings {
         ["id": "Privacy", "icon": "privacy"],
         ["id": "Downloads", "icon": "downloads"],
         ["id": "Logins", "icon": "logins"],
+        ["id": "Extensions", "icon": "extensions"],
         ["id": "Keyboard"],
         ["id": "Advanced"],
     ]
@@ -365,7 +375,7 @@ public enum Settings {
                 p["type"] = "object"; p["x-control"] = "keys"
                 p["additionalProperties"] = ["anyOf": [["type": "string"], ["type": "array", "items": ["type": "string"]]]]
             }
-            if d.key == otherToolbar { p["x-hidden"] = true }
+            if d.key == otherToolbar || (d.key == "sync.icloud" && !Sync.isAvailable) { p["x-hidden"] = true }
             if let place = places[d.key] {
                 p["title"] = place.title
                 p["x-category"] = place.category

@@ -192,6 +192,8 @@ else check "a background from a variable, marked important: dark too" "$(T eval 
 T close >/dev/null; T tab "$TAB" >/dev/null
 check "a light page with a dark top: darkened" "$(seen hero)" '"dark"]'
 check "a dark page of light boxes: darkened" "$(seen boxes)" '"dark"]'
+T goto "$U/dark.html?logos" >/dev/null; sleep 3
+check "a dark logo is turned light, other pictures kept" "$(T eval '[inked, onpicture, mixed, solid, blue].map((i) => i.hasAttribute("data-toque-logo") ? "turned" : "kept").join()')" "turned,kept,kept,kept,turned"
 check "a site turned on by hand: darkened anyway" "$(T goto "$U/dark.html?night" >/dev/null; T dark on >/dev/null; sleep 2; T eval "$LOOK")" '"dark"]'
 T site localhost dark unset >/dev/null; T settings set dark.mode off >/dev/null
 
@@ -227,6 +229,25 @@ check "forgotten with the history" "$(T history marzipan --text)" "No page you r
 check "index and file too" "$(sqlite3 "$TOQUE_HOME/history-text.sqlite" "create virtual table temp.v using fts5vocab(main, words, row); select (select count(*) from v) + (select count(*) from texts)"; grep -c marzipan "$TOQUE_HOME"/history-text.sqlite* | grep -vc ':0')" "0
 0"
 T close --tab "$READ" >/dev/null; T close --tab "$BANK" >/dev/null; T settings set history.text false >/dev/null
+
+# Keeping sites from following the mouse (hopper#2516)
+T new "$U/mouse.html" >/dev/null
+seen() { T hover 200 200 >/dev/null; T hover 260 240 >/dev/null; T eval 'JSON.stringify(seen())'; }
+check "the mouse is seen when the setting is off" "$([[ "$(seen)" == *'"moves":0'* ]] || echo seen)" "seen"
+T settings set privacy.blockMouseMoves true >/dev/null; T reload >/dev/null; sleep 0.5; M=$(seen)
+check "and not when it is on" "$M" '"moves":0'
+check "entering an element still is" "$M" '"over":true'
+check "nor in a frame" "$(T hover 100 480 >/dev/null; T hover 140 500 >/dev/null; T eval 'JSON.stringify(seen())')" '"frame":0'
+T drag 200,200 300,260 >/dev/null
+check "dragging is seen" "$(T eval 'JSON.stringify(seen())')" '"drag":true'
+N=$(T eval 'moves + own'); T hover 210 210 >/dev/null; T hover 250 250 >/dev/null
+check "and once let go, moves are hidden again" "$([[ "$(T eval 'moves + own')" == "$N" ]] && echo hidden)" "hidden"
+check "a page's own made-up move passes" "$(T eval 'made()')" "1"
+check "a document written over is still kept from it" "$(T eval 'rewrite(); 1' >/dev/null; T hover 210 210 >/dev/null; T hover 250 250 >/dev/null; T eval 'window.late')" "0"
+T goto "$U/mouse.html" >/dev/null; check "the menu offers it back" "$(T ui menus)" "Let This Site Follow the Mouse"
+T site localhost mousemoves allow >/dev/null; T reload >/dev/null; sleep 0.5
+check "a site allowed sees it" "$([[ "$(seen)" == *'"moves":0'* ]] || echo seen)" "seen"
+T site localhost mousemoves unset >/dev/null; T settings set privacy.blockMouseMoves false >/dev/null; T close >/dev/null; T tab "$TAB" >/dev/null
 
 # A newer version to download: said only by a copy that looks for one
 check "a copy built from the code never looks" "$(T update --check)" "built from the code"

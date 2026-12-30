@@ -98,6 +98,12 @@ go once a day, just after the daily backup, which still holds them for a while.
 To find a page by what it said, turn on Settings › General › Search the text of pages you read; the history page then
 also looks in the text of pages opened from then on ([PRIVACY.md](PRIVACY.md) says what is left out).
 
+## Your other devices
+
+In a copy signed for iCloud, Settings › General › Sync with your other devices keeps bookmarks, history, blocking rules and choices
+the same on your Macs and iPhones. The History menu lists the tabs open on the others, and File › Send to opens the page you
+are on over there. [SYNC.md](SYNC.md) says what goes, what never does, and what a copy of your own needs.
+
 ## New tabs
 
 The start page shows a clock, the date and a line of text. ⌘K and "New Tab Page…" switches to a
@@ -220,9 +226,15 @@ Advanced › Sign-ins can let its sign-in service work inside that one site. On 
   `pd_rd_r`), and redirect links go straight to their destination: Google results, Facebook,
   YouTube, Outlook safe links and the 200-odd uBlock knows. `toque clean URL` shows what Toque would
   load; a `$removeparam` rule in your own rules works too.
-- **Secure connections** (on). A site loads over https when it can, and falls back to http when not.
+- **Secure connections** (on). A site loads over https when it can. Before one that has only http, Toque asks; Continue
+  remembers the site. A page that came without encryption says "Not Secure" before its name in the address box. This Mac and devices on your own network
+  open without the question.
 - **Fingerprinting protection** (standard). Canvas, audio and WebGL readings carry a little noise, new
   each session. Strict is all of Safari's Private Browsing protections, and breaks a few sites.
+- **Following the mouse** (off to begin with: "Keep sites from following the mouse"). Some sites record how you move
+  the mouse, even where you never click. With this on, pages are not told the mouse moves unless a button is held.
+  Clicks, dragging, drawing and most menus work; a map, chart or video player that follows the pointer may not. View › Let
+  This Site Follow the Mouse allows it for one site. A page still learns which of its parts the pointer enters.
 - **Private windows** keep no history, always use the strict level, and never send what you type to the
   search engine for suggestions. Zoom, dark pages, blocking and permission answers you change in one are
   forgotten when it closes (Settings, Privacy, can keep them).

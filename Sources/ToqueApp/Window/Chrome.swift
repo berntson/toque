@@ -12,13 +12,52 @@ final class BrowserWebView: WKWebView {
 
     // Real clicks and keys, for the login menu and the offer to save (`toque click` and `toque key`
     // send native events too, marked by Live.synthetic).
-    override func mouseDown(with event: NSEvent) {
-        if !Live.synthetic { tab?.lastRealInput = Date() }
-        super.mouseDown(with: event)
+    override func mouseDown(with event: NSEvent) { came(event) }
+    override func keyDown(with event: NSEvent) { came(event) }
+    override func mouseDragged(with event: NSEvent) { if held == nil { super.mouseDragged(with: event) } else { held?.append(event) } }
+    override func mouseUp(with event: NSEvent) { if held == nil { super.mouseUp(with: event) } else { held?.append(event) } }
+    override func keyUp(with event: NSEvent) { if held == nil { super.keyUp(with: event) } else { held?.append(event) } }
+
+    /// The user's first click or key on a sign-in page, and what followed it, kept back while the password goes in
+    /// (hopper#2577), so a click on Sign In finds it there. A second and a half at most.
+    private var held: [NSEvent]?
+
+    private func came(_ event: NSEvent) {
+        let made = Live.synthetic && !Live.byHand
+        if made { tab?.lastMadeInput = Date() } else { tab?.lastRealInput = Date() }
+        if held != nil { held?.append(event); return }
+        guard !made, !event.modifierFlags.contains(.command), let tab, let login = tab.firstTouch else { pass(event); return }
+        tab.firstTouch = nil
+        held = [event]
+        Task { await tab.fillAtTouch(login); self.release() }
+        Task { try? await Task.sleep(for: .seconds(1.5)); self.release() }
     }
-    override func keyDown(with event: NSEvent) {
-        if !Live.synthetic { tab?.lastRealInput = Date() }
-        super.keyDown(with: event)
+
+    private func release() {
+        guard let all = held else { return }
+        held = nil
+        all.forEach(pass)
+    }
+
+    private func pass(_ e: NSEvent) {
+        switch e.type {
+        case .leftMouseDown: super.mouseDown(with: e)
+        case .leftMouseDragged: super.mouseDragged(with: e)
+        case .leftMouseUp: super.mouseUp(with: e)
+        case .keyDown: super.keyDown(with: e)
+        case .keyUp: super.keyUp(with: e)
+        default: break
+        }
+    }
+
+    // WebKit's warnings come and go with no call to the app; the address box names the site they are about.
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        if Tab.isWarning(subview) { tab?.warningCame() }
+    }
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        if Tab.isWarning(subview) { DispatchQueue.main.async { [weak tab] in tab?.refreshChrome() } }
     }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
@@ -163,8 +202,16 @@ extension Tab {
     }
 
     /// What the address bar shows when you are not typing in it: the site (Safari's default), or
-    /// the whole address with the `address.full` setting.
-    var addressDisplay: String { isStartPage ? "" : Tab.display(for: webView.url) }
+    /// the whole address with the `address.full` setting. A page without encryption says so, as in Safari.
+    var addressDisplay: String {
+        if let u = warnsOfHTTP { return "Not Secure — " + Tab.display(for: u) }
+        return isStartPage ? "" : (notSecure ? "Not Secure — " : "") + Tab.display(for: webView.url)
+    }
+
+    /// The page WebKit's warning about http stands in for, while it shows: the web view still has the last page's address.
+    var warnsOfHTTP: URL? { asksHTTP.flatMap { u in warningView != nil && webView.url?.host() != u.host() ? u : nil } }
+
+    var notSecure: Bool { webView.url?.scheme == "http" && !showsError && !PlainHTTP.isThisMac(webView.url?.host() ?? "") }
 
     static func display(for url: URL?) -> String {
         guard let url else { return "" }

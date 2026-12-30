@@ -50,6 +50,15 @@ sites' cookies out.
 There's no account and no telemetry. Your history and bookmarks are an ordinary database on your own Mac, and your
 saved passwords are in its keychain, behind Touch ID.
 
+## Secure underneath
+
+Most of the security is WebKit's. Pages run in Apple's sandbox, dangerous sites get the same warning as in Safari, and fixes to the
+engine come with macOS, so keep your Mac up to date.
+
+Toque adds what goes around that. Your logins work only on the site they were saved for. It asks before a page
+loads without encryption, opens another app or saves a file by itself. You can see everything your agent did, and stop it with
+one key. [The security page](docs/SECURITY.md) has the whole list, and what isn't covered.
+
 ## Small, and built for speed
 
 The whole app is under 10 MB. Chrome and Firefox each take up hundreds.
@@ -89,8 +98,9 @@ There's an iPhone version too, new and still rough: the same blocking, dark page
 hand, and the ad blocker for Safari on its own if that's all you want. There's no download for it yet, so you build it
 yourself: [what you need, and how](docs/IPHONE.md#building).
 
-The two don't sync. Bookmarks and settings go from one to the other [in a file](docs/IPHONE.md#from-the-mac) you send
-across, by AirDrop for instance.
+The two can sync bookmarks, history, open tabs and settings through your own iCloud, and send pages to each other. That needs
+copies signed with a paid Apple developer membership ([how](docs/SYNC.md)), and the ready-made Mac download doesn't have it yet. Without
+it, bookmarks and settings go across [in a file](docs/IPHONE.md#from-the-mac), by AirDrop for instance.
 
 ## A word of warning
 
@@ -99,7 +109,7 @@ Use it, take the parts you like, or point your agent at it and say "build me som
 
 If that's what you're doing, start with [how it's built](docs/ARCHITECTURE.md), then
 [the rules for agents changing the code](AGENTS.md). There are also pages on
-[privacy](docs/PRIVACY.md), [signing in](docs/LOGINS.md), [adding your own parts](docs/BOLT-ONS.md),
+[security](docs/SECURITY.md), [privacy](docs/PRIVACY.md), [signing in](docs/LOGINS.md), [adding your own parts](docs/BOLT-ONS.md),
 [keyboard shortcuts](docs/keys.md), [how it compares with Playwright](docs/PLAYWRIGHT.md) and
 [every decision so far](docs/SPEC.md).
 

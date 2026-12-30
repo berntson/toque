@@ -10,6 +10,9 @@ TMP="$(mktemp -d /tmp/toque-jar.XXXXXX)"
 export TOQUE_HOME="$TMP/home"
 unset TOQUE_SETTINGS_DIR TOQUE_APP
 T() { "$ROOT/bin/toque" "$@"; }
+swiftc -O test/unseal.swift -o "$TMP/unseal" || exit 1
+SEALED="$TOQUE_HOME/session-cookies.sealed" PLAIN="$TOQUE_HOME/session-cookies.json"
+unseal() { "$TMP/unseal" "$TOQUE_HOME/cookies.key" "$SEALED"; }
 fails=0
 check() { if [[ "$2" == *"$3"* ]]; then echo "ok    $1"; else echo "FAIL  $1: wanted '$3', got '$2'"; fails=$((fails + 1)); fi; }
 got() { T eval "document.getElementById('got').textContent" --tab "$1"; }
@@ -82,13 +85,19 @@ hid=$(T new "$U/read" --window | id)
 check "relaunch keeps session cookies" "$(got "$hid")" "hidden_session visible_persistent visible_session"
 check "relaunch drops sign-in state" "$(T cookies --host localhost --tab "$hid" | grep -c _opensaml_req_)" "0"
 T quit >/dev/null; sleep 1
-check "cookie file only the user can read" "$(stat -f %Lp "$TOQUE_HOME/session-cookies.json" 2>&1)" "600"
+check "cookie file only the user can read" "$(stat -f %Lp "$SEALED" 2>&1)" "600"
+check "cookie file sealed: no name shows in it" "$(grep -ac hidden_session "$SEALED")" "0"
+check "cookie file opens with its key" "$(unseal | grep -c hidden_session)" "1"
+check "and no plain one is left" "$([[ -e "$PLAIN" ]] && echo left || echo gone)" "gone"
+# The first run of this build after one that kept a plain file: its sign-ins come over, and it goes.
+unseal > "$PLAIN"; rm "$SEALED" "$TOQUE_HOME/cookies.key"
 hid=$(T new "$U/read" --window | id)
 check "quit keeps session cookies" "$(got "$hid")" "hidden_session visible_persistent visible_session"
+check "a plain cookie file is sealed and goes" "$(sleep 1.5; [[ -e "$SEALED" && ! -e "$PLAIN" ]] && unseal | grep -c hidden_session)" "1"
 # Off: a quit forgets them and leaves no file.
 T settings set session.keepSignIns false >/dev/null
 T quit >/dev/null; sleep 1
-check "off: no cookie file" "$([[ -e "$TOQUE_HOME/session-cookies.json" ]] && echo left || echo gone)" "gone"
+check "off: no cookie file" "$([[ -e "$SEALED" || -e "$PLAIN" ]] && echo left || echo gone)" "gone"
 hid=$(T new "$U/read" --window | id)
 check "off: quit forgets session cookies" "$(got "$hid")" "visible_persistent"
 T open "$U/read" --tab "$hid" >/dev/null
@@ -107,7 +116,7 @@ check "profile: own jar" "$(got "$prof")" "server got: none"
 T open "$U/set/prof" --tab "$prof" >/dev/null
 sleep 2
 T quit >/dev/null; sleep 1
-saved() { python3 -c 'import json, sys; print(" ".join(c["name"] for j in json.load(open(sys.argv[1])) if j["profile"] == "jarcheck" for c in j["cookies"]) or "none")' "$TOQUE_HOME/session-cookies.json" 2>&1; }
+saved() { unseal | python3 -c 'import json, sys; print(" ".join(c["name"] for j in json.load(sys.stdin) if j["profile"] == "jarcheck" for c in j["cookies"]) or "none")' 2>&1; }
 check "profile: quit keeps its session cookie" "$(saved)" "prof_session"
 APP="${TOQUE_APP:-$ROOT/build-mac.noindex/Toque.app}"
 open -W -g -j -n -a "$APP" --env "TOQUE_HOME=$TOQUE_HOME" --args --keepalive-once & O=$!
@@ -121,5 +130,22 @@ prof=$(T new "$U/read" --profile jarcheck | id)
 check "profile: session cookie back after relaunch" "$(got "$prof")" "prof_session"
 T close --tab "$prof" >/dev/null 2>&1
 T profiles remove jarcheck --apply >/dev/null 2>&1
+
+# With the key in the login keychain, as in ordinary use; and a sealed file whose key is gone does no harm.
+T quit >/dev/null 2>&1; sleep 1
+rm -f "$SEALED" "$PLAIN" "$TOQUE_HOME/cookies.key"
+export TOQUE_TEST_KEYCHAIN=1
+item=(-s "Toque Cookies" -a "scratch:$TOQUE_HOME")
+hid=$(T new "$U/set/chain" --window | id); sleep 2; T quit >/dev/null; sleep 1
+check "keychain: sealed, no plain file, no key file" "$([[ -e "$SEALED" && ! -e "$PLAIN" && ! -e "$TOQUE_HOME/cookies.key" ]] && echo yes)" "yes"
+check "keychain: the item is there" "$(security find-generic-password "${item[@]}" 2>&1 | grep -c '"svce"')" "1"
+hid=$(T new "$U/read" --window | id)
+check "keychain: session cookies back" "$(got "$hid")" "chain_session"
+T quit >/dev/null; sleep 1
+security delete-generic-password "${item[@]}" >/dev/null 2>&1
+hid=$(T new "$U/read" --window | id)
+check "keychain: without its key the browser still starts" "$(got "$hid")" "chain_persistent"
+T quit >/dev/null; sleep 1
+security delete-generic-password "${item[@]}" >/dev/null 2>&1
 
 (( fails == 0 )) && echo "all ok" || { echo "$fails failed"; exit 1; }

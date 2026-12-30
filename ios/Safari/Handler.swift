@@ -20,15 +20,18 @@ final class Handler: NSObject, NSExtensionRequestHandling {
         let s = (try? Data(contentsOf: Paths.cache.appendingPathComponent("safari.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         guard s["cosmetic"] as? Bool ?? true else { return [:] }
         // The nearest site with a choice of its own decides, as in the app.
-        var host = Store.siteHost((top ?? url).host()?.lowercased() ?? ""), on = s["enabled"] as? Bool ?? true
-        let sites = s["sites"] as? [String: String] ?? [:]
-        while !host.isEmpty {
-            if let v = sites[host] { on = v == "on"; break }
-            guard let dot = host.firstIndex(of: ".") else { break }
-            host = String(host[host.index(after: dot)...])
+        func chosen(_ sites: String, _ setting: String) -> Bool {
+            var host = Store.siteHost((top ?? url).host()?.lowercased() ?? "")
+            let own = s[sites] as? [String: String] ?? [:]
+            while !host.isEmpty {
+                if let v = own[host] { return v == "on" }
+                guard let dot = host.firstIndex(of: ".") else { break }
+                host = String(host[host.index(after: dot)...])
+            }
+            return s[setting] as? Bool ?? true
         }
-        guard on else { return [:] }
-        let p = rules.page(url, top: top)
-        return p.isEmpty ? [:] : ["hide": p.hide, "css": p.css, "smart": p.smart, "gaps": p.gaps, "calls": Scriptlets.standard.calls(p.scriptlets)]
+        guard chosen("sites", "enabled") else { return [:] }
+        let p = rules.page(url, top: top, whole: chosen("paywallSites", "paywalls"))
+        return p.isEmpty ? [:] : ["hide": p.hide, "css": p.css, "smart": p.smart, "gaps": p.gaps, "whole": p.whole, "calls": Scriptlets.standard.calls(p.scriptlets)]
     }
 }

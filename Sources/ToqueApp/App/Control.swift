@@ -108,6 +108,33 @@ final class ControlServer {
         }
     }
 
+    /// Whether the code running now serves a command from `toque`.
+    @TaskLocal static var fromAgent = false
+
+    /// The name of the control a command is for, read before it runs: a click may take the control away. Never its value.
+    private static func control(_ cmd: String, _ a: Args) async -> String? {
+        let b = Browser.shared, at = cmd == "type" ? a[1] : ["click", "jsclick", "choose"].contains(cmd) ? a[0] : nil
+        guard let at, Double(at) == nil || a.positional.count < 2 || cmd != "click",
+              let t = a.options["tab"] == "front" ? b.frontTab : (a.options["tab"].flatMap(Int.init) ?? b.targetID(a)).flatMap({ b.tabs[$0] }),
+              t.dialog == nil, t.unanswered.isEmpty, let f = try? await Drive.frame(t, a) ?? .some(nil) else { return nil }
+        return try? await Drive.call(t, Locate.library + "\nreturn (__toque.name(__toque.one(loc, nth)) || '').replace(/\\s+/g, ' ').trim().slice(0, 80)", ["loc": at, "nth": a.options["nth"] ?? ""], frame: f?.info) as? String
+    }
+
+    /// One line in the user's record of what Claude did.
+    private static func note(_ cmd: String, _ a: Args, _ what: String?, _ error: Error? = nil) async {
+        let b = Browser.shared, t = a.options["tab"] == "front" ? b.frontTab : (a.options["tab"].flatMap(Int.init) ?? b.targetID(a)).flatMap { b.tabs[$0] }
+        var a = a
+        // What went into a page showing a password or a secret is not kept, only that something did.
+        if ["type", "fill", "key"].contains(cmd), let t, !a.positional.isEmpty {
+            var secret = await t.passwordIsFilled()
+            if !secret { secret = await t.secretIsShown() }
+            if secret { a.positional = ["(not kept)"] }
+        }
+        ActionLog.add(cmd, a, page: t?.webView.url?.absoluteString, what: what, tab: t?.id, hidden: t?.isPrivate == true || a.flags.contains("private"),
+                      error: error.map { ($0 as? CoreError)?.message ?? "\($0)" })
+        b.pages.notify(["actions"])
+    }
+
     private static func handle(_ data: Data) async -> String {
         lastCommand = Date()
         var reply: [String: Any]
@@ -119,8 +146,14 @@ final class ControlServer {
                 Browser.shared.changed(obj["topics"] as? [String] ?? [])
                 reply = ["ok": true, "json": true, "text": ""]
             } else {
-                let r = try await Live.run(cmd, Args(dictionary: obj))
-                reply = ["ok": true, "json": r.json, "text": r.text]
+                if AgentStop.on { throw AgentStop.error }
+                let a = Args(dictionary: obj), what = await control(cmd, a)
+                do {
+                    let r = try await $fromAgent.withValue(true) { try await Live.run(cmd, a) }
+                    await note(cmd, a, what)
+                    if AgentStop.on { throw AgentStop.error }   // stopped meanwhile: the caller hears it now, not at its next command
+                    return JSON.string(["ok": true, "json": r.json, "text": r.text], pretty: false)
+                } catch { await note(cmd, a, what, error); throw error }
             }
         } catch let e as CoreError {
             reply = ["ok": false, "error": e.message]

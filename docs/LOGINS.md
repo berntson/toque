@@ -27,6 +27,8 @@ Much as in Safari:
   new password), a sheet asks **Save** (or **Update**), **Not Now** or **Never for
   This Site**. Nothing is kept until you answer. The sheet comes on the page after you sign in,
   even when the sign-in went straight on to another site (as single sign-on does).
+- **As the page opens.** A sign-in page with one saved login comes up with your username in it. The password goes in at your first
+  click or key on the page, so pressing Sign In works as if it had been there; until then no script on the page can read it.
 - **Filling.** Click a username or password field on a site with one saved login: Touch ID comes
   up at once, and the form is filled and submitted. With several saved logins they appear under the
   field; pick one, give Touch ID, and it signs in. Cancel Touch ID (or click again within 30 seconds,

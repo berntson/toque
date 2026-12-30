@@ -283,11 +283,13 @@ if info.name == "hat draw" {
 if !info.live {
     var failed = false
     do {
+        if AgentStop.on, info.name != "help" { throw AgentStop.error }
         var opened: Store?
         func store() throws -> Store { if let s = opened { return s }; let s = try Store(); opened = s; return s }
         let reply = try CoreCommands.run(info.name, args, store: try store())
         output(reply, json: args.json, out: args.options["out"])
         failed = (reply.json as? [String: Any])?["ok"] as? Bool == false
+        if info.writes, CoreCommands.isWrite(info.name, args) { ActionLog.add(info.name, args) }
         // Tell a running app what changed (never start it for this).
         let topics = CoreCommands.topics(info.name)
         // The work is done and printed, so a busy app is no failure.
@@ -300,6 +302,7 @@ if !info.live {
     exit(failed ? 1 : 0)
 }
 
+if AgentStop.on { fail("\(AgentStop.error)") }   // before anything starts, quits or replaces the app
 var fd = connect()
 if fd == nil {
     if info.name == "quit" || info.name == "relaunch" { print("Not running."); exit(0) }
@@ -311,6 +314,11 @@ if fd == nil {
         scratch ? running(scratchApp) : NSRunningApplication.runningApplications(withBundleIdentifier: Brand.bundleID)
             .contains { !$0.isTerminated && !($0.bundleURL?.path.contains(".noindex/") ?? false) }
     }
+    // One command starts it; others sent at the same moment wait here and find it running (hopper#2601). The lock goes with the process.
+    try? FileManager.default.createDirectory(at: Paths.home, withIntermediateDirectories: true)
+    let lock = open(Paths.home.appendingPathComponent("starting.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    if lock >= 0 { flock(lock, LOCK_EX); fd = connect() }
+    defer { if lock >= 0 { close(lock) } }
     for attempt in 1...3 where fd == nil {
         if attempt > 1 { usleep(1_500_000) }
         let starting = attempt > 1 && up()

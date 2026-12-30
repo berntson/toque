@@ -27,11 +27,13 @@ public final class Store: @unchecked Sendable {
         case Store.schemaVersion:
             // Databases made on 23 December 2026 lack this table; making it there is all they need.
             if try db.value("SELECT 1 FROM sqlite_master WHERE type='table' AND name='downloads'") == nil { try db.exec(Store.downloadsTable) }
+            // And ones made before 25 December 2026 the tables of syncing.
+            if try db.value("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_visits'") == nil { try db.exec(Sync.tables) }
         case 0:
             // Checked again inside the transaction: the app and `toque` may both be first.
             try db.transaction {
                 guard try version() == 0 else { return }
-                try db.exec(Store.schema4 + Store.downloadsTable + "\nPRAGMA user_version = \(Store.schemaVersion);")
+                try db.exec(Store.schema4 + Store.downloadsTable + Sync.tables + "\nPRAGMA user_version = \(Store.schemaVersion);")
             }
         case let v where v < Store.schemaVersion:
             throw CoreError("\(path) is an old database (schema \(v)): a \(Brand.name) from before 23 December 2026 brings it up to schema 4")
@@ -156,8 +158,9 @@ public final class Store: @unchecked Sendable {
     public func addVisit(url: String, title: String, actor: String) throws {
         guard url.hasPrefix("http") else { return }
         let page = try pageID(url: url, title: title)
-        // A reload or return within half an hour updates the last visit instead of adding a row.
-        if let id = try db.value("SELECT id FROM visits WHERE page_id=? AND actor=? AND at > ? ORDER BY at DESC LIMIT 1",
+        // A reload or return within half an hour updates the last visit instead of adding a row (the last
+        // one here: a visit on another device is that device's).
+        if let id = try db.value("SELECT id FROM visits WHERE page_id=? AND actor=? AND at > ? AND id NOT IN (SELECT visit_id FROM sync_visits) ORDER BY at DESC LIMIT 1",
                                  [page, actor, now() - 1800]) {
             try db.run("UPDATE visits SET at=?, count=count+1 WHERE id=?", [now(), id])
             return
@@ -179,8 +182,9 @@ public final class Store: @unchecked Sendable {
 
     /// Deletes visits matching a URL, a site (and its subdomains), or a time range (hours back),
     /// then the pages left with neither visits nor a bookmark. Bookmarks, site settings and notes
-    /// stay. Returns the number of visits.
-    public func forgetHistory(url: String? = nil, host: String? = nil, sinceHours: Double? = nil, olderThanDays: Double? = nil, all: Bool = false, apply: Bool) throws -> Int {
+    /// stay. Returns the number of visits. The other synced devices forget them too, unless they are only
+    /// too old to keep here (`expired`: `history.keep`).
+    public func forgetHistory(url: String? = nil, host: String? = nil, sinceHours: Double? = nil, olderThanDays: Double? = nil, all: Bool = false, apply: Bool, expired: Bool = false) throws -> Int {
         var clauses: [String] = [], params: [Any?] = []
         if let url { clauses.append("v.page_id = (SELECT id FROM pages WHERE url = ?)"); params.append(url) }
         if let host {
@@ -194,19 +198,31 @@ public final class Store: @unchecked Sendable {
         let whereSQL = clauses.isEmpty ? "1" : clauses.joined(separator: " AND ")
         let n = (try db.value("SELECT count(*) FROM visits v WHERE \(whereSQL)", params) as? Int) ?? 0
         if apply {
-            // Forgotten means gone from the file too (hopper#2219): deleted rows are overwritten
-            // (secure_delete), and the write-ahead log, which still held the old pages, is written
-            // into the database and emptied.
-            try db.exec("PRAGMA secure_delete=ON")
-            defer { try? db.exec("PRAGMA secure_delete=OFF") }
-            try db.transaction {
+            try erasing {
                 try db.run("DELETE FROM visits WHERE id IN (SELECT v.id FROM visits v WHERE \(whereSQL))", params)
                 try prunePages()
+                try Sync.forgotten(self, url: url, host: host, after: sinceHours.map { now() - $0 * 3600 }, before: olderThanDays.map { now() - $0 * 86400 }, expired: expired)
             }
-            try db.exec("PRAGMA wal_checkpoint(TRUNCATE)")
-            try forgetTexts()
         }
         return n
+    }
+
+    /// Forgotten means gone from the file too (hopper#2219): deleted rows are overwritten (secure_delete), and
+    /// the write-ahead log, which still held the old pages, is written into the database and emptied.
+    private func erasing(_ body: () throws -> Void) throws {
+        try db.exec("PRAGMA secure_delete=ON")
+        defer { try? db.exec("PRAGMA secure_delete=OFF") }
+        try db.transaction(body)
+        try db.exec("PRAGMA wal_checkpoint(TRUNCATE)")
+        try forgetTexts()
+    }
+
+    /// These visits, forgotten on another device.
+    func dropVisits(_ ids: [Int]) throws {
+        try erasing {
+            for id in ids { try db.run("DELETE FROM visits WHERE id=?", [id]) }
+            try prunePages()
+        }
     }
 
     /// The text kept of pages (PageTexts) follows the visits: what they no longer vouch for goes.
@@ -441,6 +457,33 @@ public final class Store: @unchecked Sendable {
         return r
     }
 
+    /// A bookmark as another device has it, made here or brought into line; Claude's of that page becomes the user's.
+    func placeBookmark(url: String, _ f: [String: Any?], who: (Any?) -> String, actor: String) throws {
+        func text(_ k: String) -> String { (f[k] ?? nil) as? String ?? "" }
+        func number(_ k: String) -> Double? { ((f[k] ?? nil) as? NSNumber)?.doubleValue }
+        try db.transaction {
+            var id = try bookmarkID(url: url)
+            if id == nil {
+                try db.run("INSERT INTO bookmarks(page_id, added_at) VALUES(?,?)", [try pageID(url: url, title: ""), number("added_at").map { $0 / 1e6 } ?? now()])
+                id = db.lastID
+                try log("bookmark", id, "added", before: nil, after: url, actor: actor)
+            } else {
+                let old = try bookmark(id: id!) ?? [:]
+                for k in ["title", "folder", "note", "summary"] where old[k] as? String != text(k) { try log("bookmark", id, k, before: old[k] as? String, after: text(k), actor: actor) }
+            }
+            try db.run("UPDATE pages SET title=? WHERE url=? AND title=''", [text("title"), url])
+            try db.run("""
+                UPDATE bookmarks SET title=?, folder=?, note=?, note_by=?, summary=?, summary_by=?, added_by=?, position=coalesce(?, position),
+                added_at=coalesce(?, added_at), owner='\(Person.id)' WHERE id=?
+                """, [text("title"), text("folder"), text("note"), who(text("note_by")), text("summary"), who(text("summary_by")), who(text("added_by")),
+                     number("position"), number("added_at").map { $0 / 1e6 }, id])
+            let want = Set(f.keys.filter { $0.hasPrefix("tag:") && (f[$0] ?? nil) as? Bool == true }.map { String($0.dropFirst(4)) })
+            let have = Set(try db.rows("SELECT tag FROM bookmark_tags WHERE bookmark_id=?", [id]).compactMap { $0["tag"] as? String })
+            for t in want.subtracting(have) { try db.run("INSERT INTO bookmark_tags(bookmark_id, tag, added_at, added_by) VALUES(?,?,?,?)", [id, t, now(), actor]) }
+            for t in have.subtracting(want) { try db.run("DELETE FROM bookmark_tags WHERE bookmark_id=? AND tag=?", [id, t]) }
+        }
+    }
+
     // MARK: Notes on using a site (hopper#483, on the site since hopper#904)
 
     /// Writes the agent's note on the site: replaced, or added as a paragraph after what is there.
@@ -576,6 +619,7 @@ public final class Store: @unchecked Sendable {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
         let to = dir.appendingPathComponent("browser-\(f.string(from: Date())).sqlite")
+        if FileManager.default.fileExists(atPath: to.path) { return to.path }   // made this very second, for another reason
         try db.exec("VACUUM INTO '\(to.path.replacingOccurrences(of: "'", with: "''"))'")
         try Backups.thin(dir: dir, prefix: "browser-2", now: Date())
         return to.path

@@ -7,4 +7,11 @@
 // The team is the ten characters at developer.apple.com/account, or pick it in Xcode. scripts/ios.sh reads these too.
 TOQUE_APP_ID = net.berntson.agent-browser.phone
 TOQUE_GROUP = group.$(TOQUE_APP_ID)
+// Syncing through iCloud (docs/SYNC.md) needs a paid membership. Without it the app has everything else. With it:
+//
+//   TOQUE_CLOUD = iCloud.com.example.toque
+//   TOQUE_ENTITLEMENTS = Cloud.entitlements
+TOQUE_CLOUD =
+TOQUE_CLOUD_SIDE = Production
+TOQUE_ENTITLEMENTS = Toque.entitlements
 #include? "Mine.xcconfig"

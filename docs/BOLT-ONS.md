@@ -16,10 +16,11 @@ one can be added or taken off without editing the core.
 | Bolt-on | For | Where it lives | On and off |
 |---|---|---|---|
 | Site adapter | commands that know one site | its own folder, with `adapter.json` | `toque adapter add FOLDER`, `adapter remove NAME` |
-| Extension | a script on some pages, or a small command | `extensions/` in Toque's home | `toque ext add`, `ext remove` |
+| Extension | a script on some pages, or a small command | `extensions/` in Toque's home | `toque ext add`, `ext remove`, `ext on`, `ext off`, or Settings › Extensions |
 | Site style | one site's CSS or script | `sites/` | `toque styles set`, `styles remove` |
 | Site settings, notes | how one site is treated | the database | `toque site`, `toque notes` |
 | Blocking rule | something to hide or block | `rules.txt` | `toque rules add`, `rules remove` |
+| Site list | what to block, hide or forget on many sites, in one file ([SITE-LISTS.md](SITE-LISTS.md)) | `site-lists/` | `toque lists add FILE`, `lists remove NAME` |
 | Setting | a preference | `settings.json` | `toque settings set`, `unset` |
 | Sign-in route | the clicks to a site's sign-in page | `signin-routes/` | `toque signin route add FILE`, `signin route remove NAME` |
 | Password manager | saved logins, in place of the Mac's keychain | `BoltOns/`, compiled in | below |
@@ -74,6 +75,11 @@ once its owner has unlocked it. One that keeps no passkeys says so (`keepsPasske
 
 `install()` may also set `MessageCodes.source` to a `MessageSource`: one function that returns the messages
 received since a time (`Sources/BrowserCore/MessageCodes.swift`). Toque then offers the sign-in code in one when a page asks for it.
+
+A bolt-on that shows a window or a page goes in `BoltOns/pages/`, a target of its own (`PageBolts`) built into both apps, the
+iPhone's too, but not into `toque`. Its `PageBolts.install()` may set `PageReports.reporter` to a `PageReporter`
+(`Sources/BrowserCore/PageReports.swift`): a service the user has asked to be told which pages they open. It then gets each page of the
+user's as it finishes loading, private ones too, and never Claude's. It is listed under Extensions in Settings, where the user sets it up and switches it: `sees` says what it is told, `isConnected` and `isOn` how it stands, and `open()` shows its sheet.
 
 `BoltOns/build.env` may name the signing certificate (`SIGN_MATCH`, a pattern; `SIGN_FALLBACK`, a local one).
 

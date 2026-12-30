@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import CloudSync
 import WebKit
 
 // The window's command table (App Kit rule 3): every menu item, toolbar button and palette entry is
@@ -99,6 +100,14 @@ enum UICommands {
                       applies: { $0?.webView.url != nil }) { t in
                 if let u = t?.webView.url { Tab.copy(u) }
             },
+            // The File menu has one of these for each device; the palette sends to the only one, or asks.
+            UICommand(id: "page.send", label: "Send to Device…", menu: "Palette", aliases: ["send to phone", "iphone", "handoff"],
+                      applies: { onSite($0) && !Syncer.shared.devices.isEmpty },
+                      prompt: { _ in ["kind": "choice", "placeholder": "Send this page to", "selected": 0,
+                                       "choices": Syncer.shared.devices.map { ["label": $0.name, "value": $0.id] }] }) { t, name in
+                guard let t, let u = t.webView.url?.absoluteString else { return }
+                if (try? b.send(u, title: t.webView.title ?? "", to: name)) == nil { NSSound.beep() }
+            },
             UICommand(id: "window.close", label: "Close Window", key: "cmd+shift+w", menu: "File", applies: canClose) { t in
                 if t == nil { NSApp.keyWindow?.performClose(nil) }
                 if let t { b.willClose(t.window) }
@@ -171,6 +180,8 @@ enum UICommands {
             UICommand(id: "dark.toggle", label: "Dark Pages on This Site", key: "cmd+shift+d", menu: "View",
                       aliases: ["dark reader", "night"],
                       title: { (dark($0) ? "Turn Off" : "Turn On") + " Dark Pages on This Site" }, applies: onSite) { t in t.map { toggleDark($0) } },
+            UICommand(id: "mouse.toggle", label: "Following the Mouse on This Site", key: nil, menu: "View", aliases: ["mouse", "movement", "pointer", "tracking"],
+                      title: { mouseStill($0) ? "Let This Site Follow the Mouse" : "Keep This Site from Following the Mouse" }, applies: onSite) { t in t.map { toggleMouse($0) } },
             UICommand(id: "block.toggle", label: "Blocking on This Site", key: nil, menu: "View", aliases: ["ads", "shield"],
                       title: { (blocking($0) ? "Turn Off" : "Turn On") + " Blocking on This Site" }, applies: onSite) { t in t.map { toggleBlock($0) } },
             UICommand(id: "mobile.toggle", label: "Mobile Version of This Site", key: nil, menu: "View", aliases: ["iphone", "phone", "desktop site"],
@@ -186,6 +197,10 @@ enum UICommands {
             UICommand(id: "history.forward", label: "Forward", key: "cmd+]", menu: "History", applies: { $0?.webView.canGoForward == true }) { t in t?.webView.goForward() },
             UICommand(id: "page.home", label: "Start Page", key: "cmd+shift+h", menu: "History") { t in if let t { t.load(b.startURL) } else { b.newWindow(url: b.startURL, show: true) } },
             UICommand(id: "show.history", label: "Show All History", key: "cmd+y", menu: "History") { t in show("history", near: t) },
+
+            UICommand(id: "show.actions", label: "Show What Claude Did", key: nil, menu: "History", aliases: ["log", "actions", "record", "agent"]) { t in show("actions", near: t) },
+            UICommand(id: "claude.stop", label: "Stop Claude", key: "ctrl+cmd+.", menu: "History", guiOnly: true, aliases: ["agent", "halt", "pause"],
+                      title: { _ in AgentStop.on ? "Let Claude Continue" : "Stop Claude" }) { _ in b.stopClaude(!AgentStop.on) },
 
             UICommand(id: "bookmark.toggle", label: "Bookmark This Page", key: "cmd+d", menu: "Bookmarks",
                       title: { bookmarked($0) ? "Remove Bookmark" : "Bookmark This Page" }, applies: onSite) { t in t.map { toggleBookmark($0) } },
@@ -276,6 +291,7 @@ enum UICommands {
     private static func manyTabs(_ t: Tab?) -> Bool { (t?.window.tabbedWindows?.count ?? 1) > 1 }
     private static func host(_ t: Tab?) -> String { t?.webView.url?.host()?.lowercased() ?? "" }
     private static func dark(_ t: Tab?) -> Bool { b.content.darkOn(host: host(t), in: t) }
+    private static func mouseStill(_ t: Tab?) -> Bool { b.content.mouseStill(host: host(t), in: t) }
     private static func blocking(_ t: Tab?) -> Bool { b.content.blockingOn(host: host(t), in: t) }
     private static func bookmarked(_ t: Tab?) -> Bool { (t?.webView.url?.absoluteString).map { (try? b.store.isBookmarked($0)) ?? false } ?? false }
 
@@ -403,6 +419,14 @@ enum UICommands {
         let on = value.map { $0 == "on" } ?? !b.content.blockingOn(host: host, in: t)
         let fallback = Settings.bool("blocking.enabled")
         b.content.setSite(t, host, key: "block", value: on == fallback ? nil : (on ? "on" : "off"), actor: actor)
+        b.changed(["sites"])
+        t.webView.reload()
+    }
+
+    static func toggleMouse(_ t: Tab) {
+        guard let host = t.webView.url?.host()?.lowercased() else { return }
+        let still = !b.content.mouseStill(host: host, in: t)
+        b.content.setSite(t, host, key: "mousemoves", value: still == Settings.bool("privacy.blockMouseMoves") ? nil : (still ? "block" : "allow"), actor: Person.id)
         b.changed(["sites"])
         t.webView.reload()
     }

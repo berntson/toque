@@ -43,6 +43,7 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
         buildStatic()
         buildSiteList()
         reloadBlocking()
+        convertIfChanged()
         Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
             MainActor.assumeIsolated { Browser.shared.content.updateListsIfOld() }
         }
@@ -68,6 +69,8 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
         let on = web && blockingOn(host: host, in: tab)
         setLists(tab, on: on)
         ucc.removeAllUserScripts()
+        // First, so that no script comes before it; every frame follows the page's own site.
+        if web, mouseStill(host: host, in: tab) { ucc.addUserScript(mouseScript) }
         // Dark Reader (355 KB) goes only into pages that use them: read into every
         // frame, it costs about 5 ms each, 0.2 s on a page with 30 ads. A dark page has Dark Reader
         // from the start, so it never flashes white; a frame that turns out to need it asks (`darkFetch`).
@@ -78,7 +81,13 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
                                            injectionTime: .atDocumentStart, forMainFrameOnly: false, in: darkWorld))
         }
         if let s = tab.restoreStorage { ucc.addUserScript(s) }   // a relaunch's sessionStorage (hopper#611)
-        guard on, Settings.bool("blocking.cosmetic"), let fixes = siteRules?.page(url), !fixes.isEmpty else { return }
+        let extras = siteValue(host, "safari", in: tab) ?? SiteSettings.fallback("safari")
+        if web, extras != "off" {
+            for s in extras == "plain" ? [PageScripts.safari] : [PageScripts.safari, PageScripts.safariNative] {
+                ucc.addUserScript(WKUserScript(source: s, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+            }
+        }
+        guard on, Settings.bool("blocking.cosmetic"), let fixes = siteRules?.page(url, whole: blocksPaywalls(host: host, in: tab)), !fixes.isEmpty else { return }
         for code in PageScripts.page(fixes) { ucc.addUserScript(WKUserScript(source: code, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page)) }
         if let hide = PageScripts.hiding(fixes) { ucc.addUserScript(WKUserScript(source: hide, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: blockWorld)) }
     }
@@ -129,6 +138,7 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
 
     // MARK: Static scripts (dark pages, styles, the subframe blocking bootstrap)
 
+    private let mouseScript = WKUserScript(source: PageScripts.mouseStill, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .world(name: "mouse"))
     private lazy var darkLibrary = WKUserScript(source: darkReader, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: darkWorld)
 
     func buildStatic() {
@@ -164,22 +174,24 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
 
     /// Settings or sites changed: new scripts for coming pages, and dark pages redone in open ones.
     func refreshStatic() {
+        convertIfChanged()
         buildStatic()
         for t in Browser.shared.tabs.values { refresh(t) }
     }
 
-    private var listsInUse = Blocklists.active.map(\.id)
+    /// Cookie banners or paywalls on or off, on a site or everywhere: the lists in use change, so convert them again.
+    private var listsInUse = Blocklists.converted
+    private func convertIfChanged() {
+        let wanted = Blocklists.using
+        guard listsInUse != wanted, Blocklists.haveLists else { return }
+        listsInUse = wanted
+        Task.detached(priority: .utility) {
+            if Blocklists.converted != wanted { _ = try? Blocklists.build() }   // else `toque` has just done it
+            await MainActor.run { Browser.shared.content.reloadBlocking() }
+        }
+    }
 
     func settingsChanged() {
-        // Cookie banners or paywalls on or off: the lists in use change, so convert them again and reload.
-        let wanted = Blocklists.active.map(\.id)
-        if listsInUse != wanted {
-            listsInUse = wanted
-            Task.detached(priority: .utility) {
-                _ = try? Blocklists.build()
-                await MainActor.run { Browser.shared.content.reloadBlocking() }
-            }
-        }
         refreshStatic()
         for t in Browser.shared.tabs.values {
             let host = t.webView.url?.host()?.lowercased() ?? ""
@@ -269,6 +281,12 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
         return Settings.bool("blocking.enabled")
     }
 
+    /// Whether pages on `host` are kept from seeing the mouse move.
+    func mouseStill(host: String, in tab: Tab? = nil) -> Bool {
+        if let s = siteValue(host, "mousemoves", in: tab) { return s == "block" }
+        return Settings.bool("privacy.blockMouseMoves")
+    }
+
     func darkOn(host: String, in tab: Tab? = nil) -> Bool {
         if let s = siteValue(host, "dark", in: tab) { return s == "on" }
         switch Settings.string("dark.mode") {
@@ -279,7 +297,10 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     /// A per-site setting for this host or the nearest parent domain that has one.
-    func siteValue(_ host: String, _ key: String, in tab: Tab? = nil) -> String? { siteAny(host, key, in: tab) as? String }
+    /// Whether an article a page has loaded but hides is shown whole on this site: its own `paywalls`, else the setting.
+    func blocksPaywalls(host: String, in tab: Tab? = nil) -> Bool { siteValue(host, "paywalls", in: tab).map { $0 == "on" } ?? Settings.bool("blocking.paywalls") }
+
+        func siteValue(_ host: String, _ key: String, in tab: Tab? = nil) -> String? { siteAny(host, key, in: tab) as? String }
 
     /// Whether files a site writes for AI agents are kept from Claude: the site's own `agentfiles`, else the setting.
     func ignoresAgentFiles(_ host: String) -> Bool {
@@ -455,7 +476,7 @@ final class Content: NSObject, WKScriptMessageHandlerWithReply {
             guard let raw = message.body as? String, let url = URL(string: raw),
                   let webView = message.webView, let tab = Browser.shared.tabs.values.first(where: { $0.webView === webView }),
                   let top = webView.url, blockingOn(host: top.host()?.lowercased() ?? "", in: tab), Settings.bool("blocking.cosmetic"),
-                  let fixes = siteRules?.page(url, top: top), !fixes.isEmpty else { return }
+                  let fixes = siteRules?.page(url, top: top, whole: blocksPaywalls(host: top.host()?.lowercased() ?? "", in: tab)), !fixes.isEmpty else { return }
             for code in PageScripts.page(fixes) { webView.evaluateJavaScript(code + "\n;undefined", in: message.frameInfo, in: .page) { _ in } }
             if let hide = PageScripts.hiding(fixes) { webView.evaluateJavaScript(hide + ";undefined", in: message.frameInfo, in: blockWorld) { _ in } }
 

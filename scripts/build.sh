@@ -94,11 +94,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 # BoltOns/build.env may say which certificate: SIGN_MATCH (a pattern for its name) and SIGN_FALLBACK
 # (a local certificate). Without it, the first Apple Development certificate is used.
+# TOQUE_CLOUD and TOQUE_PROFILE (docs/SYNC.md) name the iCloud container for syncing and the provisioning
+# profile that allows it; without both, the app has no syncing and is otherwise whole.
 SIGN_MATCH=. SIGN_FALLBACK=
 [[ -f BoltOns/build.env ]] && source BoltOns/build.env
 TEAM_IDENTITY="$(security find-identity -v -p codesigning | grep -E 'Apple Development: .*\(' | grep -E "$SIGN_MATCH" | awk '{ print $2; exit }' || true)"
 IDENTITY="${TEAM_IDENTITY:-$SIGN_FALLBACK}"
-if [[ -n $TEAM_IDENTITY ]] || { [[ -n $IDENTITY ]] && security find-identity -p codesigning | grep -q "$IDENTITY"; }; then
+CLOUD="${TOQUE_CLOUD:-}" PROFILE="${TOQUE_PROFILE:-}"
+if [[ -n $CLOUD && -n $TEAM_IDENTITY && -f $PROFILE ]] && scripts/cloud-entitlements.py "$PROFILE" "$CLOUD" scripts/Toque.entitlements "$SCRATCH/cloud.entitlements"; then
+  plutil -insert ToqueCloud -string "$CLOUD" "$APP/Contents/Info.plist"
+  cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+  # From the inside out: only the app itself may have what the profile allows.
+  codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$APP/Contents/PlugIns/ToqueDock.docktileplugin"
+  codesign --force --options runtime --entitlements "$SCRATCH/cloud.entitlements" --timestamp=none --sign "$IDENTITY" --identifier net.berntson.agent-browser "$APP"
+elif [[ -n $TEAM_IDENTITY ]] || { [[ -n $IDENTITY ]] && security find-identity -p codesigning | grep -q "$IDENTITY"; }; then
   # The hardened runtime (hopper#1461): no other program can load code into Toque or attach to it,
   # which matters because the password manager gives this app passwords. Camera, microphone and location then
   # need the entitlements file.

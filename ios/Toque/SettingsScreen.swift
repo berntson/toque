@@ -1,4 +1,5 @@
 import BrowserCore
+import CloudSync
 import SafariServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -11,6 +12,7 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
     @State private var clearing = false
+    @State private var erasing = false
     @State private var sending: CarryFile?
 
     var body: some View {
@@ -49,6 +51,23 @@ struct SettingsScreen: View {
                     toggle("Summarize New Bookmarks", "bookmarks.summarize")
                     Button("Choose the Default Browser…") { URL(string: UIApplication.openDefaultApplicationsSettingsURLString).map { UIApplication.shared.open($0) } }
                 }
+                if Sync.isAvailable {
+                    Section {
+                        Toggle("Sync with iCloud", isOn: Binding { Settings.bool("sync.icloud") } set: { phone.setSyncing($0) })
+                        if Settings.bool("sync.icloud") {
+                            LabeledContent("Status", value: Syncer.shared.status)
+                            ForEach(Syncer.shared.devices, id: \.id) { d in LabeledContent { Text("\(d.tabs.count) Tab\(d.tabs.count == 1 ? "" : "s")") } label: { Label(d.name, systemImage: d.symbol) } }
+                            Button("Delete from iCloud…", role: .destructive) { erasing = true }
+                        }
+                    } header: { Text("Your Other Devices") } footer: {
+                        Text("Bookmarks, history, open tabs, blocking rules, and choices about sites and searching, kept the same on your Macs and iPhones through your own iCloud. Never cookies, passwords or private tabs.")
+                    }
+                }
+                if let r = PageReports.reporter {
+                    Section("Extensions") {
+                        NavigationLink { ExtensionScreen(service: r) } label: { LabeledContent(r.name, value: r.status) }
+                    }
+                }
                 Section {
                     Button("Bring In from Mac…") { picking = true }
                     Button("Send to Mac…") {
@@ -66,6 +85,9 @@ struct SettingsScreen: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.json, UTType(filenameExtension: "toquecarry") ?? .data, .data]) { if case .success(let u) = $0 { phone.bringIn(u); dismiss() } }
             .sheet(item: $sending) { ShareSheet(items: [$0.url]) }
+            .confirmationDialog("Delete what Toque keeps in iCloud?", isPresented: $erasing, titleVisibility: .visible) {
+                Button("Delete and Stop Syncing Everywhere", role: .destructive) { Task { do { try await Syncer.shared.erase(); phone.message = "Deleted from iCloud" } catch { phone.message = "\(error)" } } }
+            } message: { Text("Bookmarks and history stay on each device.") }
             .confirmationDialog("Clear cookies and website data?", isPresented: $clearing, titleVisibility: .visible) {
                 Button("Clear and Sign Out Everywhere", role: .destructive) {
                     Task { await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast); phone.message = "Cleared"; dismiss() }
@@ -83,6 +105,21 @@ struct SettingsScreen: View {
         Picker(name, selection: Binding { Settings.string(key) } set: { phone.set(key, $0) }) { ForEach(choices, id: \.0) { Text($0.1).tag($0.0) } }
     }
     private func slider(_ name: String, _ key: String, _ range: ClosedRange<Double>) -> some View { SettingSlider(name: name, key: key, range: range) }
+}
+
+/// The service the user connects Toque to, if this copy has one: its switch, what it sees, and its own page.
+struct ExtensionScreen: View {
+    let service: PageReporter
+    var body: some View {
+        Form {
+            if service.isConnected { Section { Toggle("Allow Extension", isOn: Binding { service.isOn } set: { service.isOn = $0 }) } }
+            Section {
+                LabeledContent("Status", value: service.status)
+                LabeledContent("Sees") { Text(service.sees).multilineTextAlignment(.trailing) }
+            }
+            Section { Button(service.isConnected ? "Account" : "Set Up…") { service.open() } }
+        }.navigationTitle(service.name).navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 /// Saved when let go, not at every step.
@@ -128,7 +165,7 @@ struct RulesScreen: View {
         try? Blocklists.addRule(r, note: nil, actor: Person.id)
         new = ""; done()
     }
-    private func done() { phone.changes += 1; phone.content.convert() }
+    private func done() { phone.changes += 1; phone.content.convert(); Syncer.shared.poke() }
 }
 
 /// The same blocker for Safari and the apps that show pages with it.
@@ -160,7 +197,7 @@ struct SiteScreen: View {
     @Environment(Phone.self) private var phone
     @Environment(\.dismiss) private var dismiss
     private static let rows: [(String, String, [(String, String)])] = [
-        ("block", "Blocking", [("on", "On"), ("off", "Off")]), ("dark", "Dark Pages", [("on", "On"), ("off", "Off")]),
+        ("block", "Blocking", [("on", "On"), ("off", "Off")]), ("paywalls", "Block Paywalls", [("on", "On"), ("off", "Off")]), ("dark", "Dark Pages", [("on", "On"), ("off", "Off")]),
         ("version", "Version", [("mobile", "Mobile"), ("desktop", "Desktop")]), ("popups", "Pop-ups", [("allow", "Allow"), ("block", "Block")]),
         ("javascript", "Scripts", [("on", "On"), ("off", "Off")]),
         ("camera", "Camera", [("ask", "Ask"), ("allow", "Allow"), ("deny", "Deny")]), ("microphone", "Microphone", [("ask", "Ask"), ("allow", "Allow"), ("deny", "Deny")]),

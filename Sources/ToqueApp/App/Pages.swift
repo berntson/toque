@@ -1,5 +1,6 @@
 import AppKit
 import BrowserCore
+import CloudSync
 import WebKit
 
 // The browser's own pages (browser://start, history, bookmarks, downloads, settings, blocking),
@@ -8,7 +9,7 @@ import WebKit
 
 @MainActor
 final class Pages: NSObject, WKURLSchemeHandler {
-    static let names = ["start", "history", "bookmarks", "downloads", "settings", "blocking", "palette", "wall", "guide"]
+    static let names = ["start", "history", "bookmarks", "downloads", "settings", "blocking", "palette", "wall", "guide", "actions"]
     private var settingsWindow: NSWindow?
 
     private var root: URL { Bundle.main.resourceURL!.appendingPathComponent("pages") }
@@ -118,13 +119,26 @@ final class Pages: NSObject, WKURLSchemeHandler {
             let open = Browser.shared.tabs.values.filter { $0.owner == Person.id && !$0.isPrivate }.compactMap { t in
                 t.webView.url.flatMap { $0.scheme?.hasPrefix("http") == true ? $0.host() : nil }.map(Store.siteHost)
             }
-            reply(["open": Array(Set(open)).sorted(), "default": DefaultBrowser.isToque], nil)
-        case "website data", "website data remove", "default browser":
+            let sync: [String: Any] = ["available": Sync.isAvailable, "on": Settings.bool("sync.icloud"), "status": Syncer.shared.status,
+                                       "devices": Syncer.shared.devices.map { ["name": $0.name, "tabs": $0.tabs.count] as [String: Any] }]
+            reply(["open": Array(Set(open)).sorted(), "default": DefaultBrowser.isToque, "sync": sync], nil)
+        case "extensions":
+            // The Extensions category: the service the user connected, if this copy has one, then their scripts.
+            let service = PageReports.reporter.map { ["name": $0.name, "sees": $0.sees, "status": $0.status, "connected": $0.isConnected, "on": $0.isOn, "service": true] as [String: Any] }
+            let scripts = Extensions.all().map { ["name": $0.name, "title": $0.title, "sees": $0.command ? "" : $0.match.contains("*") ? "All websites" : $0.match.joined(separator: ", "), "on": !$0.off] as [String: Any] }
+            reply((service.map { [$0] } ?? []) + scripts, nil)
+        case "service open", "service on", "service off":   // the user's alone, like the rest of what only the Settings window may do
+            guard Paths.isScratch || message.webView === settingsWindow?.contentView else { reply(nil, "only in the Settings window"); return }
+            guard let r = PageReports.reporter else { reply(nil, "no service"); return }
+            if cmd == "service open" { r.open() } else { r.isOn = cmd == "service on" }
+            reply(true, nil)
+        case "website data", "website data remove", "default browser", "sync erase":
             // The user's own cookies and the Mac's own setting: only the Settings window, which `toque` cannot
             // reach. A scratch instance has made-up cookies in a store of its own, so there a tab may too (tests).
             let testing = Profiles.scratchIdentifier != nil && cmd != "default browser"
             guard testing || message.webView === settingsWindow?.contentView else { reply(nil, "only in the Settings window"); return }
             if cmd == "default browser" { DefaultBrowser.set { reply(DefaultBrowser.isToque, nil) }; return }
+            if cmd == "sync erase" { Task { do { try await Syncer.shared.erase(); reply(true, nil) } catch { reply(nil, "\(error)") } }; return }
             Task {
                 if cmd == "website data remove" {
                     guard let site = args[0], !site.isEmpty else { reply(nil, "no site"); return }
@@ -145,6 +159,12 @@ final class Pages: NSObject, WKURLSchemeHandler {
         case "update":   // the start page's line; "open" only ever opens the repository's own page
             if args[0] == "open" { Updates.open(beside: tab) }
             reply(["worthSaying": Updates.worthSaying as Any? ?? NSNull()], nil)
+        case "claude stop":   // the page's button. Ending it takes the user's own click or key a moment ago: a script Claude left in the page has none.
+            if let v = args[0] {
+                guard v == "on" || tab.map({ $0.window.isShown && Date().timeIntervalSince($0.lastRealInput) < 1.5 }) == true else { reply(nil, "only the user ends this"); return }
+                Browser.shared.stopClaude(v == "on")
+            }
+            reply(["on": AgentStop.on], nil)
         case "context":
             reply(["settingsWindow": message.webView === settingsWindow?.contentView], nil)
         case "settings set":

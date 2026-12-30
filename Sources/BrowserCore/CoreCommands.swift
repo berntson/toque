@@ -12,8 +12,8 @@ public enum CoreCommands {
         case "site": ["sites"]
         case "carry import": ["bookmarks", "sites", "settings", "blocking"]
         case "styles set", "styles remove": ["styles"]
-        case "rules add", "rules remove", "lists update", "lists convert": ["blocking"]
-        case "ext add", "ext remove": ["extensions"]
+        case "rules add", "rules remove", "paywalls add", "lists add", "lists remove", "lists update", "lists convert": ["blocking"]
+        case "ext add", "ext remove", "ext on", "ext off": ["extensions"]
         case let n where n.hasPrefix("bookmarks"): ["bookmarks"]
         case let n where n.hasPrefix("notes"): ["sites"]
         case let n where n.hasPrefix("history"): ["history"]
@@ -127,6 +127,14 @@ public enum CoreCommands {
                                            sinceDays: days, includeClaude: !a.flags.contains("mine"))
             return Reply(rows, rows.isEmpty ? "No history." : rows.map { r in
                 "\(ago(r["at"] as? Double ?? 0).padding(toLength: 11, withPad: " ", startingAt: 0)) \(r["actor"] as? String == "claude" ? "C " : "  ")\(title(r))\n             \(r["url"] ?? "")"
+            }.joined(separator: "\n"))
+
+        case "actions":
+            try a.refuseUnknown("actions", flags: [], options: ["since", "limit"])
+            let rows = ActionLog.rows(words: a.positional, since: a.options["since"].flatMap(Double.init).map { $0 * 3600 }, limit: a.int("limit", 50))
+            let f = DateFormatter(); f.dateFormat = "d MMM HH:mm:ss"
+            return Reply(rows.map { $0.merging(["says": ActionLog.says($0)]) { x, _ in x } }, rows.isEmpty ? "Nothing yet." : rows.map { r in
+                "\(f.string(from: Date(timeIntervalSince1970: r["at"] as? Double ?? 0)))  \(ActionLog.says(r))\((r["page"] as? String).map { "  → " + $0 } ?? "")\((r["error"] as? String).map { "  ✗ " + $0 } ?? "")"
             }.joined(separator: "\n"))
 
         case "history forget":
@@ -434,7 +442,14 @@ public enum CoreCommands {
                 guard let raw = a[2] else { throw CoreError("site \(host) \(key) VALUE (or unset)") }
                 let value: Any? = raw == "unset" ? nil : try SiteSettings.validate(key, raw)
                 let s = try store().setSite(host, key: key, value: value, actor: a.actor)
-                return Reply(["host": host, "settings": s], "\(host): \(describe(s))")
+                var said = "\(host): \(describe(s))"
+                #if os(macOS)
+                // The running app converts the lists by itself, beside what it is doing; the command does it here, so that it is done when it returns.
+                if key == "paywalls", Bundle.main.bundleIdentifier != Brand.bundleID, Blocklists.haveLists, Blocklists.converted != Blocklists.using {
+                    _ = try Blocklists.build(); said += "\nReload its pages to see it."
+                }
+                #endif
+                return Reply(["host": host, "settings": s], said)
             }
             let s = try store().site(host)
             return Reply(["host": host, "settings": s], "\(host): \(describe(s))")
@@ -532,7 +547,7 @@ public enum CoreCommands {
             return Reply(["removed": name], "Removed the sign-in route \(name).")
 
         // MARK: Styles
-        case "ext","ext add", "ext remove":
+        case "ext", "ext add", "ext remove", "ext on", "ext off":
             return try Extensions.run(name, a)
         case "styles":
             return try Styles.show(host: a[0])
@@ -560,6 +575,13 @@ public enum CoreCommands {
             _ = rule
             let meta = try Blocklists.build()
             return Reply(meta, "Added. Rebuilt the lists; open tabs pick it up on their next page load.")
+        case "paywalls add":
+            guard let site = a[0] else { throw CoreError("paywalls add SITE [--hide SELECTOR]") }
+            let have = Set(Blocklists.numberedRules().map(\.1)), rules = try Blocklists.paywallRules(site, hide: a.options["hide"]).filter { !have.contains($0) }
+            guard !rules.isEmpty else { return .text("Already added.") }
+            for r in rules { try Blocklists.addRule(r, note: a.options["note"] ?? "paywall", actor: a.actor) }
+            _ = try Blocklists.build()
+            return Reply(["rules": rules], "Added, from the next page load:\n" + rules.map { "  " + $0 }.joined(separator: "\n") + "\nTo take one out: `\(Brand.cli) rules`, then `rules remove N`.")
         case "rules remove":
             guard let n = a[0].flatMap(Int.init) else { throw CoreError("rules remove N") }
             let removed = try Blocklists.removeRule(n)
@@ -588,7 +610,7 @@ public enum CoreCommands {
         case "lists for":
             guard let raw = a[0], let url = URL(string: raw), url.host() != nil else { throw CoreError("lists for URL [--code]") }
             guard let rules = SiteRules(file: Blocklists.siteRules) else { throw CoreError("no converted lists; `\(Brand.cli) lists update`") }
-            let p = rules.page(url)
+            let p = rules.page(url, whole: (try store().siteValue(url.host() ?? "", "paywalls") as? String).map { $0 == "on" } ?? Settings.bool("blocking.paywalls"))
             if a.flags.contains("code") { return .text(Scriptlets.standard.page(p.scriptlets)) }
             let kinds = [("hide", p.hide), ("style", p.css), ("smart", p.smart), ("scriptlet", p.scriptlets), ("script", p.scripts)]
             return Reply(Dictionary(uniqueKeysWithValues: kinds.map { ($0.0, $0.1) }), kinds.flatMap { k in k.1.map { "\(k.0)\t\($0)" } }.joined(separator: "\n"))
@@ -601,6 +623,17 @@ public enum CoreCommands {
             }
             let m = try Blocklists.build()
             return Reply(m, String(format: "Converted %d lists in %.1f s.", ((m["lists"] as? [Any]) ?? []).count, Date().timeIntervalSince(start)))
+        case "lists add":
+            guard let file = a[0] else { throw CoreError("lists add FILE.txt [--check]") }
+            if a.flags.contains("check") { let l = try SiteLists.check(file).list; return Reply(["name": l.name, "actions": l.actions, "sites": l.sites.sorted()], "\(l.name) is a list Toque can use, \(l.summary). Not added.") }
+            let l = try SiteLists.add(file)
+            _ = try Blocklists.build()
+            return Reply(["name": l.name, "actions": l.actions, "sites": l.sites.sorted()], "Added \(l.name), \(l.summary). Pages pick it up on their next load.")
+        case "lists remove":
+            guard let name = a[0] else { throw CoreError("lists remove NAME") }
+            try SiteLists.remove(name)
+            _ = try Blocklists.build()
+            return Reply(["removed": name], "Took off \(name).")
         case "lists update":
             let m = try Blocklists.update(force: a.flags.contains("force"), maxAge: a.flags.contains("force") ? 0 : 20) { FileHandle.standardError.write(Data(("  " + $0 + "\n").utf8)) }
             return Reply(m, "Updated \(((m["lists"] as? [Any]) ?? []).count) lists.")

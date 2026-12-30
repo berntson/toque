@@ -1,4 +1,5 @@
 import BrowserCore
+import CloudSync
 import QuickLook
 import SwiftUI
 
@@ -101,6 +102,7 @@ struct TabsScreen: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16)], spacing: 20) {
                     ForEach(tabs) { t in card(t) }
                 }.scrollTargetLayout().padding(16).animation(.snappy, value: tabs.map(\.id))
+                if !showsPrivate { elsewhere }
             }.scrollPosition($place, anchor: .center)
             .overlay { if tabs.isEmpty { ContentUnavailableView(showsPrivate ? "No Private Tabs" : "No Tabs", systemImage: showsPrivate ? "hand.raised" : "square.on.square", description: showsPrivate ? Text("Pages here leave no history, and their cookies go with the last private tab.") : nil) } }
             .searchable(text: $query, prompt: "Search Tabs")
@@ -125,6 +127,23 @@ struct TabsScreen: View {
     }
 
     private func done() { phone.screen = nil }
+
+    /// The tabs open on the user's other devices, below the ones here.
+    @ViewBuilder private var elsewhere: some View {
+        let _ = phone.changes
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Syncer.shared.devices, id: \.id) { d in
+                let open = d.tabs.enumerated().filter { query.isEmpty || ($0.element.title + " " + $0.element.url).localizedCaseInsensitiveContains(query) }
+                if !open.isEmpty {
+                    Label(d.name, systemImage: d.symbol).font(.headline).padding(.top, 20).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                    ForEach(open, id: \.offset) { _, t in
+                        Button { URL(string: t.url).map { _ = phone.newTab($0) }; done() } label: { PageRow(title: t.title, url: t.url).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+            }
+        }.padding(.horizontal, 16).padding(.bottom, 24)
+    }
 
     private func card(_ t: PhoneTab) -> some View {
         Button { phone.show(t); done() } label: {
